@@ -1,0 +1,33 @@
+:root {
+
+}
+
+.unity-button {
+    background-color: #333;
+    color: #fff;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    height: 60px;
+    font-size: 25px;
+}
+
+.unity-button:hover {
+    background-color: #555;
+}
+
+.disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.horizontal-layout {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.horizontal-layout > .unity-button {
+    flex-grow: 1;
+}

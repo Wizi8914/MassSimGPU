@@ -12,9 +12,28 @@ public class CrowdManagerEditor : Editor
 
         GUILayout.Space(10);
 
-        if (GUILayout.Button("Reset Agents"))
+        if (GUILayout.Button("Start Agents"))
         {
-            Debug.Log("Resetting agents...");
+            crowdManager.StartAgents();
+        }
+
+        GUILayout.BeginHorizontal();
+
+        if (GUILayout.Button("Pause Simulation"))
+        {
+            crowdManager.PauseSimulation();
+        }
+
+        if (GUILayout.Button("Resume Simulation"))
+        {
+            crowdManager.ResumeSimulation();
+        }
+
+        GUILayout.EndHorizontal();
+
+        if (GUILayout.Button("Clear Simulation"))
+        {
+            crowdManager.ClearSimulation();
         }
     }
 }

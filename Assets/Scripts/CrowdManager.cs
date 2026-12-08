@@ -31,8 +31,21 @@ public class CrowdManager : MonoBehaviour
     private int _kernelSim;
     private int _threadGroups;
 
+    private bool _isPaused = false;
+    private bool _agentsStarted = false;
+
     void Start()
     {
+        //StartAgents();
+    }
+
+    public void StartAgents()
+    {
+        _isPaused = false;
+        if (_agentsStarted) return;
+
+        _agentsStarted = true;
+
         Application.targetFrameRate = -1;
 
         // SoA buffers (float3 = 12 bytes)
@@ -87,12 +100,44 @@ public class CrowdManager : MonoBehaviour
         simShader.SetFloat("_HalfArena", half);
     }
 
+    public void PauseSimulation()
+    {
+        _isPaused = true;
+    }
+
+    public void ResumeSimulation()
+    {
+        _isPaused = false;
+    }
+
+    public void ClearSimulation()
+    {
+        Vector3[] initPos = new Vector3[agentCount];
+        Vector3[] initVel = new Vector3[agentCount];
+
+        _posBuffer.SetData(initPos);
+        _velBuffer.SetData(initVel);
+
+        _agentsStarted = false;
+        _isPaused = true;
+    }
+
     void Update()
     {
-        simShader.SetFloat("_DeltaTime", Time.deltaTime);
+        simShader.SetFloat("_DeltaTime", _isPaused ? 0f : Time.deltaTime);
         simShader.Dispatch(_kernelSim, _threadGroups, 1, 1);
 
         Graphics.RenderMeshIndirect(_renderParams, agentMesh, _argsBuffer, 1);
+    }
+
+    public bool IsPaused()
+    {
+        return _isPaused;
+    }
+
+    public bool IsSimulationRunning()
+    {
+        return _agentsStarted;
     }
 
     void OnDestroy()

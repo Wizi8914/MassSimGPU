@@ -1,0 +1,14 @@
+<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <Style src="project://database/Assets/UI/USS/Menu.uss?fileID=7433441132597879392&amp;guid=ee48483b8a0c58b40a1b987af6b11a13&amp;type=3#Menu"/>
+    <ui:VisualElement name="MenuContainer" style="flex-grow: 1;">
+        <ui:VisualElement style="flex-grow: 1; align-self: flex-end; width: 500px;">
+            <ui:Button text="Start Simulation" name="StartButton"/>
+            <ui:Button text="Stop &amp; Clear Simulation" name="ClearButton"/>
+            <ui:Button text="▶︎" name="PlayPauseButton" style="margin-top: 50px; letter-spacing: -55px;"/>
+            <ui:VisualElement name="HorizontalLayout" class="horizontal-layout" style="display: none;">
+                <ui:Button text="Button"/>
+                <ui:Button text="Button"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
