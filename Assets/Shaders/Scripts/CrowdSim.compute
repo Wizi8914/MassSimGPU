@@ -1,0 +1,34 @@
+#pragma kernel Simulate
+
+RWStructuredBuffer<float3> _Positions;
+RWStructuredBuffer<float3> _Velocities;
+
+uint _AgentCount;
+float _DeltaTime;
+float _HalfArena;
+
+[numthreads(64, 1, 1)]
+void Simulate (uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= _AgentCount) return;
+
+    float3 pos = _Positions[i];
+    float3 vel = _Velocities[i];
+
+    pos += vel * _DeltaTime;
+
+    if (abs(pos.x) > _HalfArena)
+    {
+        pos.x = clamp(pos.x, -_HalfArena, _HalfArena);
+        vel.x = -vel.x;
+    }
+    if (abs(pos.z) > _HalfArena)
+    {
+        pos.z = clamp(pos.z, -_HalfArena, _HalfArena);
+        vel.z = -vel.z;
+    }
+
+    _Positions[i] = pos;
+    _Velocities[i] = vel;
+}
