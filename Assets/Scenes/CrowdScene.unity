@@ -429,8 +429,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CrowdManager
   agentCount: 1000000
   agentSpeed:
-    min: 0.5
+    min: 0.1
     max: 1
+  curentColorMode: 2
   arenaSize: 200
   agentMesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
   agentMaterial: {fileID: 2100000, guid: 797747680dfcc10498a06ce8da6c35c1, type: 2}

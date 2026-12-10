@@ -31,3 +31,95 @@
 .horizontal-layout > .unity-button {
     flex-grow: 1;
 }
+
+.unity-text-field {
+    background-color: #333;
+    color: #fff;
+    padding: 10px 20px;
+    border: none;
+    height: 60px;
+    font-size: 25px;
+}
+
+.unity-base-slider {
+    background-color: #333;
+    height: 60px;
+    color: #fff;
+    font-size: 20px;
+}
+
+.unity-base-slider__input {
+    background-color: #333;
+    color: #fff;
+    border: none;
+    height: 60px;
+    font-size: 25px;
+}
+
+.unity-base-slider__text-field {
+    background-color: #333;
+    color: #000000;
+    border: none;
+    height: 60px;
+    width: 55%;
+    font-size: 25px;
+}
+
+.unity-base-slider__track {
+    background-color: #555;
+    height: 10px;
+}
+
+.unity-base-slider__thumb {
+    background-color: #fff;
+    width: 20px;
+    height: 60px;
+}
+
+.unity-enum-field {
+    background-color: #333;
+    color: #fff;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+    height: 80px;
+    font-size: 25px;
+}
+
+.unity-enum-field:hover {
+    background-color: #555;
+}
+
+.unity-enum-field:hover .unity-enum-field__input {
+    background-color: #474747;
+}
+
+.unity-enum-field__input {
+    color: #fff;
+    background-color: #333;
+    border: none;
+    height: 60px;
+    font-size: 25px;
+    transition: background-color 0.3s;
+}
+
+.sectionTitle {
+    font-size: 30px;
+    text-align: center;
+    color: #fff;
+    margin-top: 40px;
+    -unity-font-style: bold;
+}
+
+.information-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+}
+
+.information-Label {
+    font-size: 20px;
+    margin-top: 0;
+    padding: 0;
+    color: #fff;
+}

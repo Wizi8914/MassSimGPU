@@ -4,6 +4,9 @@ Shader "Custom/InstancedAgent"
     {
         _BaseColor ("Base Color", Color) = (0.2, 0.8, 1.0, 1.0)
         _Scale ("Agent Scale", Float) = 0.5
+        _ColorMode ("Color Mode", Int) = 0
+        _MaxSpeed ("Max Speed", Float) = 5.0
+        _HalfArena ("Half Arena", Float) = 100.0
     }
     SubShader
     {
@@ -30,19 +33,55 @@ Shader "Custom/InstancedAgent"
                 half4 color : COLOR;
             };
 
-            // SoA buffer for agent positions, passed from the CPU
             StructuredBuffer<float3> _Positions;
+            StructuredBuffer<float3> _Velocities;
+
             float4 _BaseColor;
             float _Scale;
+            int _ColorMode;
+            float _MaxSpeed;
+            float _HalfArena;
+
+            // Conversion HSV -> RGB rapide pour des couleurs lisibles (direction, IDs...)
+            float3 HsvToRgb(float3 c)
+            {
+                float4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+                float3 p = abs(frac(c.xxx + K.xyz) * 6.0 - K.www);
+                return c.z * lerp(K.xxx, saturate(p - K.xxx), c.y);
+            }
 
             Varyings vert(Attributes IN)
             {
                 Varyings OUT;
-                float3 agentPos = _Positions[IN.instanceID];
-                float3 worldPos = IN.positionOS.xyz * _Scale + agentPos;
+                float3 pos = _Positions[IN.instanceID];
+                float3 vel = _Velocities[IN.instanceID];
 
+                float3 worldPos = IN.positionOS.xyz * _Scale + pos;
                 OUT.positionHCS = TransformWorldToHClip(worldPos);
-                OUT.color = _BaseColor;
+
+                float3 finalColor = _BaseColor.rgb;
+
+                if (_ColorMode == 1)
+                {
+                    // MODE 1 : Vitesse (Bleu = lent -> Rouge = rapide)
+                    float speed01 = saturate(length(vel) / max(_MaxSpeed, 0.001));
+                    finalColor = lerp(float3(0.1, 0.3, 1.0), float3(1.0, 0.2, 0.1), speed01);
+                }
+                else if (_ColorMode == 2)
+                {
+                    // MODE 2 : Direction XZ (Roue chromatique 360° - idéal pour Shibuya)
+                    float angle = atan2(vel.z, vel.x); // entre -PI et +PI
+                    float hue = (angle + PI) / (2.0 * PI); // normalisé [0, 1]
+                    finalColor = HsvToRgb(float3(hue, 0.85, 1.0));
+                }
+                else if (_ColorMode == 3)
+                {
+                    // MODE 3 : Position normalisée dans l'arène (X = Rouge, Z = Vert)
+                    float2 uv = (pos.xz + _HalfArena) / (_HalfArena * 2.0);
+                    finalColor = float3(saturate(uv.x), saturate(uv.y), 0.4);
+                }
+
+                OUT.color = half4(finalColor, 1.0);
                 return OUT;
             }
 

@@ -9,10 +9,19 @@ public class CrowdManager : MonoBehaviour
         public float max;
     }
 
+    public enum AgentColorMode
+    {
+        Solid = 0,
+        Speed = 1,
+        Direction = 2,
+        Position = 3
+    }
+
 
     [Header("Agents Settings")]
-    [SerializeField] private int agentCount = 100_000;
+    public int agentCount = 100_000;
     [SerializeField] private RangeValues agentSpeed = new RangeValues { min = 2f, max = 5f };
+    public AgentColorMode curentColorMode = AgentColorMode.Direction;
 
 
     [Header("Arena Settings")]
@@ -34,16 +43,11 @@ public class CrowdManager : MonoBehaviour
     private bool _isPaused = false;
     private bool _agentsStarted = false;
 
-    void Start()
-    {
-        //StartAgents();
-    }
-
     public void StartAgents()
     {
-        _isPaused = false;
         if (_agentsStarted) return;
 
+        _isPaused = false;
         _agentsStarted = true;
 
         Application.targetFrameRate = -1;
@@ -86,18 +90,26 @@ public class CrowdManager : MonoBehaviour
             worldBounds = new Bounds(Vector3.zero, new Vector3(arenaSize * 2f, 50f, arenaSize * 2f)),
             matProps = new MaterialPropertyBlock()
         };
-        _renderParams.matProps.SetBuffer("_Positions", _posBuffer);
 
-        _renderParams.matProps.SetColor("_BaseColor", Color.red);
+        _renderParams.matProps.SetBuffer("_Positions", _posBuffer);
+        _renderParams.matProps.SetBuffer("_Velocities", _velBuffer);
+        _renderParams.matProps.SetInteger("_ColorMode", (int)curentColorMode);
+        _renderParams.matProps.SetFloat("_MaxSpeed", agentSpeed.max);
 
         // Compute shader setup
         _kernelSim = simShader.FindKernel("Simulate");
         _threadGroups = Mathf.CeilToInt(agentCount / 64f);
 
+        
         simShader.SetBuffer(_kernelSim, "_Positions", _posBuffer);
         simShader.SetBuffer(_kernelSim, "_Velocities", _velBuffer);
         simShader.SetInt("_AgentCount", agentCount);
         simShader.SetFloat("_HalfArena", half);
+    }
+
+    public void UpdateAgentMaterial()
+    {
+        _renderParams.matProps.SetInteger("_ColorMode", (int)curentColorMode);
     }
 
     public void PauseSimulation()
@@ -124,6 +136,8 @@ public class CrowdManager : MonoBehaviour
 
     void Update()
     {
+        if (!_agentsStarted) return;
+
         simShader.SetFloat("_DeltaTime", _isPaused ? 0f : Time.deltaTime);
         simShader.Dispatch(_kernelSim, _threadGroups, 1, 1);
 
@@ -145,5 +159,23 @@ public class CrowdManager : MonoBehaviour
         _posBuffer?.Release();
         _velBuffer?.Release();
         _argsBuffer?.Release();
+    }
+
+    public int GetThreadGroup()
+    {
+        return _threadGroups;
+    }
+
+    public int getSimulatedAgentCount()
+    {
+        // get the real number of agents being simulated
+        return _agentsStarted ? agentCount : 0; 
+    }
+
+    public Vector3 getKernelThreadGroupSize()
+    {
+        uint x, y, z;
+        simShader.GetKernelThreadGroupSizes(_kernelSim, out x, out y, out z);
+        return new Vector3(x, y, z);
     }
 }

@@ -1,14 +1,55 @@
 <ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
     <Style src="project://database/Assets/UI/USS/Menu.uss?fileID=7433441132597879392&amp;guid=ee48483b8a0c58b40a1b987af6b11a13&amp;type=3#Menu"/>
-    <ui:VisualElement name="MenuContainer" style="flex-grow: 1;">
-        <ui:VisualElement style="flex-grow: 1; align-self: flex-end; width: 500px;">
+    <ui:VisualElement name="MenuContainer" style="flex-grow: 1; flex-direction: row; justify-content: space-between;">
+        <ui:VisualElement style="flex-grow: 0; align-self: stretch; width: 500px; -unity-font-style: bold; font-size: 30px; justify-content: flex-start; align-items: stretch; margin-left: 40px;">
+            <ui:Label text="Simulation Informations" class="sectionTitle" style="-unity-text-align: middle-left; align-items: stretch; margin-left: 4px; -unity-font-style: bold;"/>
+            <ui:VisualElement class="information-row">
+                <ui:Label text="Agent Count: " class="informationLabel information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Label" name="AgentCountLabel" class="information-Label" style="-unity-font-style: normal;"/>
+            </ui:VisualElement>
+            <ui:VisualElement class="information-row">
+                <ui:Label text="Thread Group: " name="Label" class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Label" name="ThreadGroupLabel" class="information-Label" style="-unity-font-style: normal;"/>
+            </ui:VisualElement>
+            <ui:VisualElement class="information-row">
+                <ui:Label text="Kernel Group Size: " class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Label" name="KernelThreadGroupSizeLabel" class="information-Label" style="-unity-font-style: normal;"/>
+            </ui:VisualElement>
+            <ui:VisualElement class="information-row" style="margin-top: 10px;">
+                <ui:Label text="FPS: " class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Label" name="FPSLabel" class="information-Label" style="-unity-font-style: normal;"/>
+            </ui:VisualElement>
+            <ui:Label text="CPU info" class="sectionTitle" style="-unity-text-align: middle-left; align-items: stretch; margin-left: 4px; -unity-font-style: bold; font-size: 25px;"/>
+            <ui:VisualElement class="information-row" style="margin-top: 10px;">
+                <ui:Label text="Usage: " class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Label" name="CpuUsageLabel" class="information-Label" style="-unity-font-style: normal;"/>
+            </ui:VisualElement>
+            <ui:Label text="GPU info" class="sectionTitle" style="-unity-text-align: middle-left; align-items: stretch; margin-left: 4px; -unity-font-style: bold; font-size: 25px;"/>
+            <ui:VisualElement class="information-row" style="margin-top: 10px;">
+                <ui:Label text="Card Model:" class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Label" name="GpuNameLabel" class="information-Label" style="-unity-font-style: normal;"/>
+            </ui:VisualElement>
+            <ui:VisualElement class="information-row" style="margin-top: 10px;">
+                <ui:Label text="Usage:" class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Label" name="GpuUsageLabel" class="information-Label" style="-unity-font-style: normal;"/>
+            </ui:VisualElement>
+            <ui:VisualElement class="information-row" style="margin-top: 10px;">
+                <ui:Label text="Memory: " class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Label" name="GpuMemoryLabel" class="information-Label" style="-unity-font-style: normal;"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement style="flex-grow: 0; align-self: stretch; width: 500px; -unity-font-style: bold; font-size: 30px; justify-content: flex-start; align-items: stretch; flex-shrink: 1;">
+            <ui:Label text="No simulation" name="StatusLabel" style="align-self: auto; -unity-text-align: upper-center; font-size: 30px; margin-top: 15px; margin-bottom: 15px; color: rgb(255, 0, 0);"/>
             <ui:Button text="Start Simulation" name="StartButton"/>
             <ui:Button text="Stop &amp; Clear Simulation" name="ClearButton"/>
-            <ui:Button text="▶︎" name="PlayPauseButton" style="margin-top: 50px; letter-spacing: -55px;"/>
+            <ui:Button text="▶︎" name="PlayPauseButton" style="margin-top: 20px; letter-spacing: -55px; margin-bottom: 20px;"/>
             <ui:VisualElement name="HorizontalLayout" class="horizontal-layout" style="display: none;">
                 <ui:Button text="Button"/>
                 <ui:Button text="Button"/>
             </ui:VisualElement>
+            <ui:Label text="Parameters" class="sectionTitle" style="-unity-text-align: middle-center;"/>
+            <ui:SliderInt label="Agent Count" value="42" high-value="2000000" show-input-field="true" name="AgentCountSlider" style="-unity-text-align: middle-center;"/>
+            <ui:EnumField label="Color Mode" value="Solid" type="CrowdManager+AgentColorMode, Assembly-CSharp" name="ColorModeDropdown" style="-unity-text-align: middle-left; margin-top: 2px;"/>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>
