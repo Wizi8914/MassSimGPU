@@ -48,6 +48,7 @@ public class BenchmarkRunner : MonoBehaviour
 
     public bool IsRunning => _isRunning;
     public event Action<string> OnStatusChanged;
+    public event Action OnBenchmarkFinished;
 
     private void OnEnable()
     {
@@ -73,12 +74,13 @@ public class BenchmarkRunner : MonoBehaviour
     {
         string folder = GetOutputFolder();
         Directory.CreateDirectory(folder);
-        Application.OpenURL("file:///" + "Assets/" + folder.Replace("\\", "/"));
+        Application.OpenURL("file:///" + folder.Replace("\\", "/"));
     }
 
     private IEnumerator RunBenchmarkRoutine()
     {
         _isRunning = true;
+        int initialAgentCount = crowdManager.agentCount;
 
         string sep = frenchExcelFormat ? ";" : ",";
         CultureInfo culture = frenchExcelFormat
@@ -87,7 +89,6 @@ public class BenchmarkRunner : MonoBehaviour
 
         var csv = new StringBuilder();
 
-        // Clean table headers on row 1 (ready for instant chart creation)
         csv.AppendLine(string.Join(sep, new[]
         {
             "Agents",
@@ -105,7 +106,7 @@ public class BenchmarkRunner : MonoBehaviour
         for (int t = 0; t < agentTiers.Length; t++)
         {
             int count = agentTiers[t];
-            NotifyStatus($"Benchmarking {count:N0} agents ({t + 1}/{agentTiers.Length})");
+            OnStatusChanged?.Invoke($"Bench {t + 1}/{agentTiers.Length} ({count:N0})");
 
             crowdManager.ClearSimulation();
             yield return null;
@@ -115,12 +116,14 @@ public class BenchmarkRunner : MonoBehaviour
             crowdManager.StartAgents();
             _lastResolvedGpuTimestamp = 0;
 
+            // Warm-up phase
             for (int w = 0; w < warmupFrames; w++)
             {
                 FrameTimingManager.CaptureFrameTimings();
                 yield return null;
             }
 
+            // Sampling phase
             double sumFrameMs = 0;
             double minFrameMs = double.MaxValue;
             double maxFrameMs = double.MinValue;
@@ -193,6 +196,7 @@ public class BenchmarkRunner : MonoBehaviour
             }));
         }
 
+        // Hardware & benchmark metadata block
         string gpuName = SystemInfo.graphicsDeviceName.Replace(";", " ").Trim();
         string cpuName = SystemInfo.processorType.Replace(";", " ").Trim();
 
@@ -205,11 +209,15 @@ public class BenchmarkRunner : MonoBehaviour
         csv.AppendLine($"Random Seed{sep}{randomSeed}");
         csv.AppendLine($"Warmup / Sample Frames{sep}{warmupFrames} / {sampleFrames}");
 
+        // Restore initial state BEFORE saving/refreshing assets
         crowdManager.ClearSimulation();
-        string filePath = SaveCsv(csv.ToString());
-        Debug.Log($"[BenchmarkRunner] Exported CSV to: {filePath}");
-
+        crowdManager.agentCount = initialAgentCount;
         _isRunning = false;
+
+        OnBenchmarkFinished?.Invoke();
+
+        string fileName = SaveCsv(csv.ToString());
+        Debug.Log($"[Benchmark] Saved: {fileName}");
     }
 
     private string GetOutputFolder()
@@ -245,11 +253,6 @@ public class BenchmarkRunner : MonoBehaviour
             UnityEditor.AssetDatabase.Refresh();
 #endif
 
-        return fullPath;
-    }
-
-    private void NotifyStatus(string message)
-    {
-        OnStatusChanged?.Invoke(message);
+        return fileName;
     }
 }
