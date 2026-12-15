@@ -1,175 +1,350 @@
 using UnityEngine;
 using UnityEngine.UIElements;
-using System.Diagnostics;
-using UnityEngine.AdaptivePerformance;
-
-
+using Unity.Profiling;
+using UnityEngine.Profiling;
 
 [RequireComponent(typeof(PanelRenderer))]
 public class MenuManager : MonoBehaviour
 {
-    enum SimMode
+    private enum SimMode
     {
         NoSimulation,
         Running,
         Paused
     }
 
-
     [SerializeField] private CrowdManager crowdManager;
+    [SerializeField] private BenchmarkRunner benchmarkRunner;
+    [SerializeField] private float uiRefreshInterval = 0.25f;
 
-    private PanelRenderer panelRenderer;
+    private PanelRenderer _panelRenderer;
     private VisualElement _root;
 
+    // Simulation UI
+    private Label _statusLabel;
+    private Label _agentCountLabel;
+    private Label _threadGroupLabel;
+    private Label _kernelSizeLabel;
+    private Label _fpsLabel;
+
+    // CPU UI
+    private Label _cpuModelLabel;
+    private Label _cpuSpecsLabel;
+    private Label _cpuUsageLabel;
+    private Label _systemMemoryLabel;
+
+    // GPU UI
+    private Label _gpuNameLabel;
+    private Label _gpuApiLabel;
+    private Label _gpuUsageLabel;
+    private Label _gpuMemoryLabel;
+
+    // Controls UI
+    private Button _startButton;
+    private Button _clearButton;
+    private Button _pauseButton;
+    private Button _benchmarkButton;
+    private SliderInt _agentCountSlider;
+
+    // Performance metrics
+    private ProfilerRecorder _mainThreadRecorder;
+    private readonly FrameTiming[] _frameTimings = new FrameTiming[4];
+    private double _accumulatedGpuMs;
+    private int _gpuSampleCount;
+
+    private float _timer;
+    private int _frameCount;
+    private float _accumulatedDeltaTime;
 
     private void Awake()
     {
-        panelRenderer = GetComponent<PanelRenderer>();
+        _panelRenderer = GetComponent<PanelRenderer>();
     }
 
     private void OnEnable()
     {
-        if (panelRenderer != null)
-            panelRenderer.RegisterUIReloadCallback(OnUIReload);
+        _mainThreadRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Main Thread", 15);
+
+        if (_panelRenderer != null)
+            _panelRenderer.RegisterUIReloadCallback(OnUIReload);
+    }
+
+    private void OnDisable()
+    {
+        _mainThreadRecorder.Dispose();
     }
 
     private void OnUIReload(PanelRenderer renderer, VisualElement root, int version)
     {
         _root = root;
 
-        var startButton = _root.Q<Button>("StartButton");
-        startButton.clicked += () => crowdManager.StartAgents();
-        
+        _statusLabel = _root.Q<Label>("StatusLabel");
+        _agentCountLabel = _root.Q<Label>("AgentCountLabel");
+        _threadGroupLabel = _root.Q<Label>("ThreadGroupLabel");
+        _kernelSizeLabel = _root.Q<Label>("KernelThreadGroupSizeLabel");
+        _fpsLabel = _root.Q<Label>("FPSLabel");
 
-        var clearButton = _root.Q<Button>("ClearButton");
-        clearButton.clicked += () => crowdManager.ClearSimulation();
-        
+        _cpuModelLabel = _root.Q<Label>("CpuModelLabel");
+        _cpuSpecsLabel = _root.Q<Label>("CpuSpecsLabel");
+        _cpuUsageLabel = _root.Q<Label>("CpuUsageLabel");
+        _systemMemoryLabel = _root.Q<Label>("SystemMemoryLabel");
 
-        var pauseButton = _root.Q<Button>("PlayPauseButton");
-        pauseButton.clicked += () =>
+        _gpuNameLabel = _root.Q<Label>("GpuNameLabel");
+        _gpuApiLabel = _root.Q<Label>("GpuApiLabel");
+        _gpuUsageLabel = _root.Q<Label>("GpuUsageLabel");
+        _gpuMemoryLabel = _root.Q<Label>("GpuMemoryLabel");
+
+        _startButton = _root.Q<Button>("StartButton");
+        _clearButton = _root.Q<Button>("ClearButton");
+        _pauseButton = _root.Q<Button>("PlayPauseButton");
+        _agentCountSlider = _root.Q<SliderInt>("AgentCountSlider");
+
+        if (_cpuModelLabel != null)
+            _cpuModelLabel.text = SystemInfo.processorType;
+
+        if (_cpuSpecsLabel != null)
+            _cpuSpecsLabel.text = $"{SystemInfo.processorCount} threads @ {SystemInfo.processorFrequency} MHz";
+
+        if (_gpuNameLabel != null)
+            _gpuNameLabel.text = SystemInfo.graphicsDeviceName;
+
+        if (_gpuApiLabel != null)
+            _gpuApiLabel.text = $"{SystemInfo.graphicsDeviceType} | SM {SystemInfo.graphicsShaderLevel / 10f:F1} | Compute: {SystemInfo.supportsComputeShaders}";
+
+        if (_startButton != null)
         {
-            if (crowdManager.IsPaused())
-                crowdManager.ResumeSimulation();
-            
-            else
-                crowdManager.PauseSimulation();
-            
-        };
+            _startButton.clicked += () =>
+            {
+                crowdManager.StartAgents();
+                UpdateUI();
+                UpdateMemoryUI();
+            };
+        }
 
-        _root.Query<Button>().ForEach(button => button.RegisterCallback<ClickEvent>(evt => UpdateUI()));
-
-        var ColorModeDropdown = _root.Q<EnumField>("ColorModeDropdown");
-        ColorModeDropdown.Init(crowdManager.curentColorMode);
-        ColorModeDropdown.RegisterValueChangedCallback(evt =>
+        if (_clearButton != null)
         {
-            crowdManager.curentColorMode = (CrowdManager.AgentColorMode)evt.newValue;
-            crowdManager.UpdateAgentMaterial();
-            UpdateUI();
-        });
+            _clearButton.clicked += () =>
+            {
+                crowdManager.ClearSimulation();
+                UpdateUI();
+                UpdateMemoryUI();
+            };
+        }
 
-        var AgentCountSlider = _root.Q<SliderInt>("AgentCountSlider");
-        AgentCountSlider.value = crowdManager.agentCount;
-        AgentCountSlider.RegisterValueChangedCallback(evt =>
+        if (_pauseButton != null)
         {
-            crowdManager.agentCount = (int)evt.newValue;
-            UpdateUI();
-        });
+            _pauseButton.clicked += () =>
+            {
+                if (crowdManager.IsPaused())
+                    crowdManager.ResumeSimulation();
+                else
+                    crowdManager.PauseSimulation();
+
+                UpdateUI();
+            };
+        }
+
+        _benchmarkButton = _root.Q<Button>("BenchmarkButton");
+
+        if (_benchmarkButton != null && benchmarkRunner != null)
+        {
+            _benchmarkButton.clicked += () =>
+            {
+                Debug.Log("Starting benchmark...");
+                benchmarkRunner.StartBenchmark();
+                UpdateUI();
+            };
+
+            // Display benchmark progress in StatusLabel and refresh UI when done
+            benchmarkRunner.OnStatusChanged += status =>
+            {
+                if (_statusLabel != null)
+                {
+                    _statusLabel.text = status;
+                    _statusLabel.style.color = Color.cyan;
+                }
+                UpdateUI();
+            };
+        }
+
+        var colorModeDropdown = _root.Q<EnumField>("ColorModeDropdown");
+        if (colorModeDropdown != null)
+        {
+            colorModeDropdown.Init(crowdManager.curentColorMode);
+            colorModeDropdown.RegisterValueChangedCallback(evt =>
+            {
+                crowdManager.curentColorMode = (CrowdManager.AgentColorMode)evt.newValue;
+                crowdManager.UpdateAgentMaterial();
+                UpdateUI();
+            });
+        }
+
+        if (_agentCountSlider != null)
+        {
+            _agentCountSlider.value = crowdManager.agentCount;
+            _agentCountSlider.RegisterValueChangedCallback(evt =>
+            {
+                crowdManager.agentCount = evt.newValue;
+                UpdateUI();
+            });
+        }
 
         UpdateUI();
+        UpdateMemoryUI();
     }
 
     private void UpdateUI()
     {
-        if (_root == null) return;
+        if (_root == null || crowdManager == null) return;
 
+        if (_agentCountLabel != null)
+            _agentCountLabel.text = crowdManager.getSimulatedAgentCount().ToString("N0");
 
-        var AgentCountLabel = _root.Q<Label>("AgentCountLabel");
-        AgentCountLabel.text = crowdManager.getSimulatedAgentCount().ToString();
+        if (_threadGroupLabel != null)
+            _threadGroupLabel.text = crowdManager.GetThreadGroup().ToString("N0");
 
-        var ThreadGroupLabel = _root.Q<Label>("ThreadGroupLabel");
-        ThreadGroupLabel.text = crowdManager.GetThreadGroup().ToString();
-
-        var agentCountSlider = _root.Q<SliderInt>("AgentCountSlider");
-
-
-        var KernelThreadGroupSizeLabel = _root.Q<Label>("KernelThreadGroupSizeLabel");
-        KernelThreadGroupSizeLabel.text =
-        $"x: {crowdManager.getKernelThreadGroupSize().x}, y: {crowdManager.getKernelThreadGroupSize().y}, z: {crowdManager.getKernelThreadGroupSize().z}";
-
-        var startButton = _root.Q<Button>("StartButton");
-        var clearButton = _root.Q<Button>("ClearButton");
-        var pauseButton = _root.Q<Button>("PlayPauseButton");
-
-        if (crowdManager.IsPaused())
+        if (_kernelSizeLabel != null)
         {
-            pauseButton.text = "▶︎";
+            var kernelSize = crowdManager.getKernelThreadGroupSize();
+            _kernelSizeLabel.text = $"x: {kernelSize.x}, y: {kernelSize.y}, z: {kernelSize.z}";
+        }
+
+        bool isRunning = crowdManager.IsSimulationRunning();
+        bool isPaused = crowdManager.IsPaused();
+        bool isBenchmarking = benchmarkRunner != null && benchmarkRunner.IsRunning;
+
+        _startButton?.SetEnabled(!isRunning && !isBenchmarking);
+        _clearButton?.SetEnabled(isRunning && !isBenchmarking);
+        _pauseButton?.SetEnabled(isRunning && !isBenchmarking);
+        _agentCountSlider?.SetEnabled(!isRunning && !isBenchmarking);
+        _benchmarkButton?.SetEnabled(!isRunning && !isBenchmarking);
+
+        if (isBenchmarking) return;
+
+        if (!isRunning)
+        {
+            if (_pauseButton != null) _pauseButton.text = "▶︎";
+            SetStatusLabel(SimMode.NoSimulation);
+        }
+        else if (isPaused)
+        {
+            if (_pauseButton != null) _pauseButton.text = "▶︎";
             SetStatusLabel(SimMode.Paused);
         }
         else
         {
-            pauseButton.text = "❚❚";
-            SetStatusLabel(crowdManager.IsSimulationRunning() ? SimMode.Running : SimMode.NoSimulation);
-        }
-
-        if (crowdManager.IsSimulationRunning())
-        {
-            startButton.SetEnabled(false);
-            clearButton.SetEnabled(true);
-            pauseButton.SetEnabled(true);
-            agentCountSlider.SetEnabled(false);
-            SetStatusLabel(crowdManager.IsPaused() ? SimMode.Paused : SimMode.Running);
-        }
-        else
-        {
-            startButton.SetEnabled(true);
-            clearButton.SetEnabled(false);
-            pauseButton.SetEnabled(false);
-            agentCountSlider.SetEnabled(true);
-            SetStatusLabel(SimMode.NoSimulation);
+            if (_pauseButton != null) _pauseButton.text = "❚❚";
+            SetStatusLabel(SimMode.Running);
         }
     }
 
-    void Update()
+    private void Update()
     {
-        UpdateRealTimeUI();
+        if (_root == null) return;
+
+        FrameTimingManager.CaptureFrameTimings();
+        uint count = FrameTimingManager.GetLatestTimings((uint)_frameTimings.Length, _frameTimings);
+        for (int i = 0; i < count; i++)
+        {
+            if (_frameTimings[i].gpuFrameTime > 0)
+            {
+                _accumulatedGpuMs += _frameTimings[i].gpuFrameTime;
+                _gpuSampleCount++;
+                break; // Take the most recent resolved GPU frame
+            }
+        }
+
+        _accumulatedDeltaTime += Time.unscaledDeltaTime;
+        _frameCount++;
+        _timer += Time.unscaledDeltaTime;
+
+        if (_timer >= uiRefreshInterval)
+        {
+            UpdateRealTimeUI();
+            _timer = 0f;
+            _accumulatedDeltaTime = 0f;
+            _frameCount = 0;
+            _accumulatedGpuMs = 0;
+            _gpuSampleCount = 0;
+        }
     }
 
-    void UpdateRealTimeUI()
+    private void UpdateRealTimeUI()
     {
-        var FPSLabel = _root.Q<Label>("FPSLabel");
-        FPSLabel.text = $"FPS: {1f / Time.unscaledDeltaTime:F2}";
+        // FPS & Frame Time
+        float avgDeltaMs = (_accumulatedDeltaTime / _frameCount) * 1000f;
+        float fps = 1000f / Mathf.Max(avgDeltaMs, 0.001f);
+        if (_fpsLabel != null)
+            _fpsLabel.text = $"{fps:F1} FPS ({avgDeltaMs:F2} ms)";
 
-        var CpuUsageLabel = _root.Q<Label>("CpuUsageLabel");
-        CpuUsageLabel.text = $"{SystemInfo.processorCount} cores, {SystemInfo.processorFrequency} MHz";
+        // Real-time CPU
+        if (_cpuUsageLabel != null)
+        {
+            double cpuMs = GetRecorderAverageMs(_mainThreadRecorder);
+            _cpuUsageLabel.text = $"{cpuMs:F2} ms";
+        }
 
-        var GpuNameLabel = _root.Q<Label>("GpuNameLabel");
-        GpuNameLabel.text = $"{SystemInfo.graphicsDeviceName} ({SystemInfo.graphicsMemorySize} MB)";
+        // Real-time GPU
+        if (_gpuUsageLabel != null)
+        {
+            if (_gpuSampleCount > 0)
+            {
+                double avgGpuMs = _accumulatedGpuMs / _gpuSampleCount;
+                _gpuUsageLabel.text = $"{avgGpuMs:F2} ms";
+            }
+            else
+            {
+                _gpuUsageLabel.text = "Waiting GPU...";
+            }
+        }
 
+        UpdateMemoryUI();
+    }
 
-        var GpuUsageLabel = _root.Q<Label>("GpuUsageLabel");
-        //var gpuStats = UnityEngine.AdaptivePerformance.Provider.AdaptivePerformanceSubsystem.Instance?.GetGpuPerformanceLevel();        
+    private void UpdateMemoryUI()
+    {
+        if (_systemMemoryLabel != null)
+        {
+            float managedRamMB = Profiler.GetMonoUsedSizeLong() / (1024f * 1024f);
+            _systemMemoryLabel.text = $"{managedRamMB:F1} MB / {SystemInfo.systemMemorySize} MB";
+        }
 
-        var UsedGpuMemoryLabel = _root.Q<Label>("GpuMemoryLabel");
+        if (_gpuMemoryLabel != null && crowdManager != null)
+        {
+            float buffersMB = crowdManager.GetAllocatedBufferMemoryMB();
+            _gpuMemoryLabel.text = $"{buffersMB:F2} MB (Buffers) / {SystemInfo.graphicsMemorySize} MB";
+        }
+    }
 
+    private static double GetRecorderAverageMs(ProfilerRecorder recorder)
+    {
+        int count = recorder.Count;
+        if (count == 0) return 0;
+
+        double sum = 0;
+        for (int i = 0; i < count; i++)
+            sum += recorder.GetSample(i).Value;
+
+        return (sum / count) * 1e-6;
     }
 
     private void SetStatusLabel(SimMode mode)
     {
-        var statusLabel = _root.Q<Label>("StatusLabel");
+        if (_statusLabel == null) return;
 
         switch (mode)
         {
             case SimMode.NoSimulation:
-                statusLabel.text = "No simulation";
-                statusLabel.style.color = Color.red;
+                _statusLabel.text = "No simulation";
+                _statusLabel.style.color = Color.red;
                 break;
             case SimMode.Running:
-                statusLabel.text = "Simulation running";
-                statusLabel.style.color = Color.green;
+                _statusLabel.text = "Simulation running";
+                _statusLabel.style.color = Color.green;
                 break;
             case SimMode.Paused:
-                statusLabel.text = "Simulation paused";
-                statusLabel.style.color = Color.yellow;
+                _statusLabel.text = "Simulation paused";
+                _statusLabel.style.color = Color.yellow;
                 break;
         }
     }

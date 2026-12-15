@@ -1,8 +1,10 @@
+using System;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 public class CrowdManager : MonoBehaviour
 {
-    [System.Serializable]
+    [Serializable]
     private struct RangeValues
     {
         public float min;
@@ -17,12 +19,10 @@ public class CrowdManager : MonoBehaviour
         Position = 3
     }
 
-
     [Header("Agents Settings")]
     public int agentCount = 100_000;
     [SerializeField] private RangeValues agentSpeed = new RangeValues { min = 2f, max = 5f };
     public AgentColorMode curentColorMode = AgentColorMode.Direction;
-
 
     [Header("Arena Settings")]
     [SerializeField] private float arenaSize = 200f;
@@ -43,13 +43,21 @@ public class CrowdManager : MonoBehaviour
     private bool _isPaused = false;
     private bool _agentsStarted = false;
 
+    private void Awake()
+    {
+        if (simShader != null)
+            _kernelSim = simShader.FindKernel("Simulate");
+    }
+
     public void StartAgents()
     {
         if (_agentsStarted) return;
 
+        // Ensure no leaked buffers exist before allocating
+        ReleaseBuffers();
+
         _isPaused = false;
         _agentsStarted = true;
-
         Application.targetFrameRate = -1;
 
         // SoA buffers (float3 = 12 bytes)
@@ -95,12 +103,12 @@ public class CrowdManager : MonoBehaviour
         _renderParams.matProps.SetBuffer("_Velocities", _velBuffer);
         _renderParams.matProps.SetInteger("_ColorMode", (int)curentColorMode);
         _renderParams.matProps.SetFloat("_MaxSpeed", agentSpeed.max);
+        _renderParams.matProps.SetFloat("_HalfArena", half);
 
         // Compute shader setup
         _kernelSim = simShader.FindKernel("Simulate");
         _threadGroups = Mathf.CeilToInt(agentCount / 64f);
 
-        
         simShader.SetBuffer(_kernelSim, "_Positions", _posBuffer);
         simShader.SetBuffer(_kernelSim, "_Velocities", _velBuffer);
         simShader.SetInt("_AgentCount", agentCount);
@@ -109,6 +117,7 @@ public class CrowdManager : MonoBehaviour
 
     public void UpdateAgentMaterial()
     {
+        if (!_agentsStarted || _renderParams.matProps == null) return;
         _renderParams.matProps.SetInteger("_ColorMode", (int)curentColorMode);
     }
 
@@ -124,58 +133,65 @@ public class CrowdManager : MonoBehaviour
 
     public void ClearSimulation()
     {
-        Vector3[] initPos = new Vector3[agentCount];
-        Vector3[] initVel = new Vector3[agentCount];
-
-        _posBuffer.SetData(initPos);
-        _velBuffer.SetData(initVel);
-
         _agentsStarted = false;
-        _isPaused = true;
+        _isPaused = false;
+        _threadGroups = 0;
+
+        ReleaseBuffers();
+
+        // Free temporary initialization arrays from managed heap
+        GC.Collect();
     }
 
-    void Update()
+    private void ReleaseBuffers()
+    {
+        _posBuffer?.Release();
+        _posBuffer = null;
+
+        _velBuffer?.Release();
+        _velBuffer = null;
+
+        _argsBuffer?.Release();
+        _argsBuffer = null;
+    }
+
+    private void Update()
     {
         if (!_agentsStarted) return;
 
-        simShader.SetFloat("_DeltaTime", _isPaused ? 0f : Time.deltaTime);
-        simShader.Dispatch(_kernelSim, _threadGroups, 1, 1);
+        if (!_isPaused)
+        {
+            simShader.SetFloat("_DeltaTime", Time.deltaTime);
+            simShader.Dispatch(_kernelSim, _threadGroups, 1, 1);
+        }
 
         Graphics.RenderMeshIndirect(_renderParams, agentMesh, _argsBuffer, 1);
     }
 
-    public bool IsPaused()
+    private void OnDestroy()
     {
-        return _isPaused;
+        ReleaseBuffers();
     }
 
-    public bool IsSimulationRunning()
-    {
-        return _agentsStarted;
-    }
-
-    void OnDestroy()
-    {
-        _posBuffer?.Release();
-        _velBuffer?.Release();
-        _argsBuffer?.Release();
-    }
-
-    public int GetThreadGroup()
-    {
-        return _threadGroups;
-    }
-
-    public int getSimulatedAgentCount()
-    {
-        // get the real number of agents being simulated
-        return _agentsStarted ? agentCount : 0; 
-    }
+    public bool IsPaused() => _isPaused;
+    public bool IsSimulationRunning() => _agentsStarted;
+    public int GetThreadGroup() => _threadGroups;
+    public int getSimulatedAgentCount() => _agentsStarted ? agentCount : 0;
 
     public Vector3 getKernelThreadGroupSize()
     {
-        uint x, y, z;
-        simShader.GetKernelThreadGroupSizes(_kernelSim, out x, out y, out z);
+        if (simShader == null) return Vector3.zero;
+        simShader.GetKernelThreadGroupSizes(_kernelSim, out uint x, out uint y, out uint z);
         return new Vector3(x, y, z);
+    }
+
+    public float GetAllocatedBufferMemoryMB()
+    {
+        long totalBytes = 0;
+        if (_posBuffer != null && _posBuffer.IsValid()) totalBytes += (long)_posBuffer.count * _posBuffer.stride;
+        if (_velBuffer != null && _velBuffer.IsValid()) totalBytes += (long)_velBuffer.count * _velBuffer.stride;
+        if (_argsBuffer != null && _argsBuffer.IsValid()) totalBytes += (long)_argsBuffer.count * _argsBuffer.stride;
+
+        return totalBytes / (1024f * 1024f);
     }
 }

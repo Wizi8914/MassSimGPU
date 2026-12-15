@@ -19,22 +19,38 @@
                 <ui:Label text="FPS: " class="information-Label" style="-unity-font-style: bold;"/>
                 <ui:Label text="Label" name="FPSLabel" class="information-Label" style="-unity-font-style: normal;"/>
             </ui:VisualElement>
-            <ui:Label text="CPU info" class="sectionTitle" style="-unity-text-align: middle-left; align-items: stretch; margin-left: 4px; -unity-font-style: bold; font-size: 25px;"/>
+            <ui:Label text="CPU info" class="sectionTitle" style="-unity-text-align: middle-left; align-items: stretch; margin-left: 0; -unity-font-style: bold; font-size: 25px; padding-left: 0;"/>
+            <ui:VisualElement name="VisualElement" class="information-row" style="margin-top: 10px;">
+                <ui:Label text="Model:" class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Label" name="CpuModelLabel" class="information-Label" style="-unity-font-style: normal;"/>
+            </ui:VisualElement>
             <ui:VisualElement class="information-row" style="margin-top: 10px;">
-                <ui:Label text="Usage: " class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Spec: " class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Label" name="CpuSpecsLabel" class="information-Label" style="-unity-font-style: normal;"/>
+            </ui:VisualElement>
+            <ui:VisualElement class="information-row" style="margin-top: 10px;">
+                <ui:Label text="Usage:" class="information-Label" style="-unity-font-style: bold;"/>
                 <ui:Label text="Label" name="CpuUsageLabel" class="information-Label" style="-unity-font-style: normal;"/>
             </ui:VisualElement>
-            <ui:Label text="GPU info" class="sectionTitle" style="-unity-text-align: middle-left; align-items: stretch; margin-left: 4px; -unity-font-style: bold; font-size: 25px;"/>
             <ui:VisualElement class="information-row" style="margin-top: 10px;">
-                <ui:Label text="Card Model:" class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Memory:" class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Label" name="SystemMemoryLabel" class="information-Label" style="-unity-font-style: normal;"/>
+            </ui:VisualElement>
+            <ui:Label text="GPU info" class="sectionTitle" style="-unity-text-align: middle-left; align-items: stretch; margin-left: 0; -unity-font-style: bold; font-size: 25px; padding-left: 0;"/>
+            <ui:VisualElement name="VisualElement" class="information-row" style="margin-top: 10px;">
+                <ui:Label text="Model:" class="information-Label" style="-unity-font-style: bold;"/>
                 <ui:Label text="Label" name="GpuNameLabel" class="information-Label" style="-unity-font-style: normal;"/>
+            </ui:VisualElement>
+            <ui:VisualElement class="information-row" style="margin-top: 10px;">
+                <ui:Label text="API: " class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Label" name="GpuApiLabel" class="information-Label" style="-unity-font-style: normal;"/>
             </ui:VisualElement>
             <ui:VisualElement class="information-row" style="margin-top: 10px;">
                 <ui:Label text="Usage:" class="information-Label" style="-unity-font-style: bold;"/>
                 <ui:Label text="Label" name="GpuUsageLabel" class="information-Label" style="-unity-font-style: normal;"/>
             </ui:VisualElement>
             <ui:VisualElement class="information-row" style="margin-top: 10px;">
-                <ui:Label text="Memory: " class="information-Label" style="-unity-font-style: bold;"/>
+                <ui:Label text="Memory:" class="information-Label" style="-unity-font-style: bold;"/>
                 <ui:Label text="Label" name="GpuMemoryLabel" class="information-Label" style="-unity-font-style: normal;"/>
             </ui:VisualElement>
         </ui:VisualElement>
@@ -47,6 +63,7 @@
                 <ui:Button text="Button"/>
                 <ui:Button text="Button"/>
             </ui:VisualElement>
+            <ui:Button text="Run benchmark" name="BenchmarkButton" enable-rich-text="true" emoji-fallback-support="true" double-click-selects-word="true" triple-click-selects-line="true" style="margin-top: 20px; margin-bottom: 20px; background-color: rgb(154, 30, 0);"/>
             <ui:Label text="Parameters" class="sectionTitle" style="-unity-text-align: middle-center;"/>
             <ui:SliderInt label="Agent Count" value="42" high-value="2000000" show-input-field="true" name="AgentCountSlider" style="-unity-text-align: middle-center;"/>
             <ui:EnumField label="Color Mode" value="Solid" type="CrowdManager+AgentColorMode, Assembly-CSharp" name="ColorModeDropdown" style="-unity-text-align: middle-left; margin-top: 2px;"/>
