@@ -42,7 +42,7 @@ Shader "Custom/InstancedAgent"
             float _MaxSpeed;
             float _HalfArena;
 
-            // Conversion HSV -> RGB rapide pour des couleurs lisibles (direction, IDs...)
+
             float3 HsvToRgb(float3 c)
             {
                 float4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
@@ -63,22 +63,34 @@ Shader "Custom/InstancedAgent"
 
                 if (_ColorMode == 1)
                 {
-                    // MODE 1 : Vitesse (Bleu = lent -> Rouge = rapide)
+                    // Speed (blue = slow -> red = fast)
                     float speed01 = saturate(length(vel) / max(_MaxSpeed, 0.001));
                     finalColor = lerp(float3(0.1, 0.3, 1.0), float3(1.0, 0.2, 0.1), speed01);
                 }
                 else if (_ColorMode == 2)
                 {
-                    // MODE 2 : Direction XZ (Roue chromatique 360° - idéal pour Shibuya)
-                    float angle = atan2(vel.z, vel.x); // entre -PI et +PI
-                    float hue = (angle + PI) / (2.0 * PI); // normalisé [0, 1]
+                    // Direction XZ (red = +X, green = +Z)
+                    float angle = atan2(vel.z, vel.x);
+                    float hue = (angle + PI) / (2.0 * PI);
                     finalColor = HsvToRgb(float3(hue, 0.85, 1.0));
                 }
                 else if (_ColorMode == 3)
                 {
-                    // MODE 3 : Position normalisée dans l'arène (X = Rouge, Z = Vert)
+                    // normalized position in the arena (red = +X, green = +Z)
                     float2 uv = (pos.xz + _HalfArena) / (_HalfArena * 2.0);
                     finalColor = float3(saturate(uv.x), saturate(uv.y), 0.4);
+                }
+                else if (_ColorMode == 4)
+                {
+                    // Random color
+                    uint seed = IN.instanceID * 747796405u + 2891336453u;
+                    seed = (seed ^ (seed >> 16)) * 2246822519u;
+                    seed = (seed ^ (seed >> 13)) * 3266489917u;
+                    seed = seed ^ (seed >> 16);
+                    float r = ((seed & 0xFF) / 255.0);
+                    float g = (((seed >> 8) & 0xFF) / 255.0);
+                    float b = (((seed >> 16) & 0xFF) / 255.0);
+                    finalColor = float3(r, g, b);
                 }
 
                 OUT.color = half4(finalColor, 1.0);
