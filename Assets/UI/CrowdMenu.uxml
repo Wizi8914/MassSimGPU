@@ -67,6 +67,7 @@
             <ui:Label text="Parameters" class="sectionTitle" style="-unity-text-align: middle-center;"/>
             <ui:SliderInt label="Agent Count" value="42" high-value="2000000" show-input-field="true" name="AgentCountSlider" style="-unity-text-align: middle-center;"/>
             <ui:EnumField label="Color Mode" value="Solid" type="CrowdManager+AgentColorMode, Assembly-CSharp" name="ColorModeDropdown" style="-unity-text-align: middle-left; margin-top: 2px;"/>
+            <ui:EnumField label="Mesh Type" value="Cube" type="CrowdManager+MeshType, Assembly-CSharp" name="MeshTypeDropdown" style="-unity-text-align: middle-left; margin-top: 2px;"/>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

@@ -192,6 +192,20 @@ public class MenuManager : MonoBehaviour
             });
         }
 
+        var meshTypeDropdown = m_root.Q<EnumField>("MeshTypeDropdown");
+        if (meshTypeDropdown != null && crowdManager != null)
+        {
+            meshTypeDropdown.Init(crowdManager.meshType);
+            meshTypeDropdown.RegisterValueChangedCallback(evt =>
+            {
+                crowdManager.meshType = (CrowdManager.MeshType)evt.newValue;
+
+                Debug.Log($"MeshType changed to: {crowdManager.meshType}");
+                crowdManager.UpdateAgentMesh();
+                UpdateUI();
+            });
+        }
+
         if (m_agentCountSlider != null && crowdManager != null)
         {
             m_agentCountSlider.value = crowdManager.agentCount;

@@ -11,6 +11,7 @@ float _HalfArena;
 void Simulate (uint3 id : SV_DispatchThreadID)
 {
     uint i = id.x;
+    
     if (i >= _AgentCount) return;
 
     float3 pos = _Positions[i];
