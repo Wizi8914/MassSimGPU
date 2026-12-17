@@ -450,7 +450,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BenchmarkRunner
   crowdManager: {fileID: 623185113}
-  testLabel: Compute_SoA_Baseline
+  saveLocation: 0
+  assetsSubFolder: Benchmarks
+  absolutePath: 
+  frenchExcelFormat: 1
   randomSeed: 42
   warmupFrames: 60
   sampleFrames: 200
