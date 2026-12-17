@@ -433,14 +433,12 @@ MonoBehaviour:
     min: 0.1
     max: 1
   curentColorMode: 2
+  meshType: 0
   arenaSize: 200
-  meshType: 2
-  primitiveMeshes:
-  - {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
-  - {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
-  - {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
-  - {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
-  customAgentMesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+  cubeMesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+  sphereMesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+  capsuleMesh: {fileID: 10208, guid: 0000000000000000e000000000000000, type: 0}
+  cylinderMesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
   agentMaterial: {fileID: 2100000, guid: 797747680dfcc10498a06ce8da6c35c1, type: 2}
   simShader: {fileID: 7200000, guid: 1168d1858aeb2ed409a7d3483d4548d0, type: 3}
 --- !u!114 &623185114
