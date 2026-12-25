@@ -273,13 +273,14 @@ MonoBehaviour:
   dragSpeed: 2
   useEdgeScrolling: 0
   edgeBorderThickness: 15
-  zoomSpeed: 200
-  minZoom: 5
-  maxZoom: 50
+  zoomSpeed: 220
+  maxZoomIn: 110
+  maxZoomOut: 200
   smoothing: 10
   useBounds: 1
-  minBounds: {x: -50, y: -50}
-  maxBounds: {x: 50, y: 50}
+  maxSideOffset: 100
+  maxForwardOffset: 200
+  maxBackwardOffset: 0
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 public class CameraController : MonoBehaviour
@@ -10,19 +11,25 @@ public class CameraController : MonoBehaviour
     public float edgeBorderThickness = 15f;
 
     [Header("Zoom Settings")]
-    public float zoomSpeed = 4f;
-    public float maxZoomIn = 50f;
-    public float maxZoomOut = 20f;
+    public float zoomSpeed = 220f;
+    public float maxZoomIn = 114f;
+    public float maxZoomOut = 100f;
     public float smoothing = 10f;
 
-    [Header("Bounds")]
+    [Header("Bounds (Forward Rectangle)")]
     public bool useBounds = true;
-    public Vector2 maxOffsetFromStart = new Vector2(50f, 50f);
+    [Tooltip("Max distance allowed to the left and right from start position")]
+    public float maxSideOffset = 100f;
+    [Tooltip("Max distance allowed forward (+Z) from start position")]
+    public float maxForwardOffset = 100f;
+    [Tooltip("Max distance allowed backward (-Z) from start position (set > 0 to allow zooming out from start)")]
+    public float maxBackwardOffset = 0f;
 
     private Vector3 startPosition;
     private Vector3 targetPosition;
     private float currentZoom = 0f;
     private Vector2 lastMousePosition;
+    private bool isDragging = false;
 
     void Start()
     {
@@ -49,6 +56,11 @@ public class CameraController : MonoBehaviour
         ApplyTransform();
     }
 
+    private bool IsPointerOverUI()
+    {
+        return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+    }
+
     private void HandleKeyboardMovement()
     {
         float h = 0f;
@@ -66,12 +78,23 @@ public class CameraController : MonoBehaviour
     private void HandleMouseDrag()
     {
         var mouse = Mouse.current;
+
         if (mouse.leftButton.wasPressedThisFrame)
         {
-            lastMousePosition = mouse.position.ReadValue();
+            // Only start dragging if the initial click is not on the UI
+            if (!IsPointerOverUI())
+            {
+                isDragging = true;
+                lastMousePosition = mouse.position.ReadValue();
+            }
         }
 
-        if (mouse.leftButton.isPressed)
+        if (mouse.leftButton.wasReleasedThisFrame)
+        {
+            isDragging = false;
+        }
+
+        if (isDragging && mouse.leftButton.isPressed)
         {
             Vector2 currentMousePosition = mouse.position.ReadValue();
             Vector2 delta = currentMousePosition - lastMousePosition;
@@ -86,6 +109,8 @@ public class CameraController : MonoBehaviour
 
     private void HandleEdgeScrolling()
     {
+        if (IsPointerOverUI()) return;
+
         Vector2 mousePos = Mouse.current.position.ReadValue();
         Vector3 pos = targetPosition;
 
@@ -99,6 +124,9 @@ public class CameraController : MonoBehaviour
 
     private void HandleZoom()
     {
+        // Prevent zooming when scrolling over UI elements (like dropdowns or lists)
+        if (IsPointerOverUI()) return;
+
         float scroll = Mouse.current.scroll.ReadValue().y;
         if (scroll == 0f) return;
 
@@ -114,10 +142,10 @@ public class CameraController : MonoBehaviour
     {
         if (!useBounds) return;
 
-        float minX = startPosition.x - maxOffsetFromStart.x;
-        float maxX = startPosition.x + maxOffsetFromStart.x;
-        float minZ = startPosition.z - maxOffsetFromStart.y;
-        float maxZ = startPosition.z + maxOffsetFromStart.y;
+        float minX = startPosition.x - maxSideOffset;
+        float maxX = startPosition.x + maxSideOffset;
+        float minZ = startPosition.z - maxBackwardOffset;
+        float maxZ = startPosition.z + maxForwardOffset;
 
         targetPosition.x = Mathf.Clamp(targetPosition.x, minX, maxX);
         targetPosition.z = Mathf.Clamp(targetPosition.z, minZ, maxZ);
@@ -133,8 +161,17 @@ public class CameraController : MonoBehaviour
     {
         if (!useBounds) return;
 
-        Vector3 center = Application.isPlaying ? startPosition : transform.position;
-        Vector3 size = new Vector3(maxOffsetFromStart.x * 2f, 0.1f, maxOffsetFromStart.y * 2f);
+        Vector3 anchor = Application.isPlaying ? startPosition : transform.position;
+        Vector3 center = new Vector3(
+            anchor.x,
+            anchor.y,
+            anchor.z + (maxForwardOffset - maxBackwardOffset) * 0.5f
+        );
+        Vector3 size = new Vector3(
+            maxSideOffset * 2f,
+            0.1f,
+            maxForwardOffset + maxBackwardOffset
+        );
 
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireCube(center, size);

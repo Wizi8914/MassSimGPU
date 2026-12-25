@@ -1,6 +1,6 @@
 <ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
     <Style src="project://database/Assets/UI/USS/Menu.uss?fileID=7433441132597879392&amp;guid=ee48483b8a0c58b40a1b987af6b11a13&amp;type=3#Menu"/>
-    <ui:VisualElement name="MenuContainer" style="flex-grow: 1; flex-direction: row; justify-content: space-between;">
+    <ui:VisualElement name="MenuContainer" picking-mode="Ignore" style="flex-grow: 1; flex-direction: row; justify-content: space-between;">
         <ui:VisualElement style="flex-grow: 0; align-self: stretch; width: 500px; -unity-font-style: bold; font-size: 30px; justify-content: flex-start; align-items: stretch; margin-left: 40px;">
             <ui:Label text="Simulation Informations" class="sectionTitle" style="-unity-text-align: middle-left; align-items: stretch; margin-left: 4px; -unity-font-style: bold;"/>
             <ui:VisualElement class="information-row">
