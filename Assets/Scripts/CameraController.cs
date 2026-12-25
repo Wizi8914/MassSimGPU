@@ -16,13 +16,10 @@ public class CameraController : MonoBehaviour
     public float maxZoomOut = 100f;
     public float smoothing = 10f;
 
-    [Header("Bounds (Forward Rectangle)")]
+    [Header("Bounds")]
     public bool useBounds = true;
-    [Tooltip("Max distance allowed to the left and right from start position")]
     public float maxSideOffset = 100f;
-    [Tooltip("Max distance allowed forward (+Z) from start position")]
     public float maxForwardOffset = 100f;
-    [Tooltip("Max distance allowed backward (-Z) from start position (set > 0 to allow zooming out from start)")]
     public float maxBackwardOffset = 0f;
 
     private Vector3 startPosition;
@@ -33,7 +30,7 @@ public class CameraController : MonoBehaviour
 
     void Start()
     {
-        // Store the initial scene position as the anchor for bounds and zoom
+        // Store the initial scene position 
         startPosition = transform.position;
         targetPosition = startPosition;
         currentZoom = 0f;
@@ -81,7 +78,7 @@ public class CameraController : MonoBehaviour
 
         if (mouse.leftButton.wasPressedThisFrame)
         {
-            // Only start dragging if the initial click is not on the UI
+            // Trying to prevent dragging when clicking on UI elements but doesn't work
             if (!IsPointerOverUI())
             {
                 isDragging = true;

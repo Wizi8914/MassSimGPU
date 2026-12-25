@@ -85,7 +85,7 @@ public class CrowdManager : MonoBehaviour
         Mesh selectedMesh = GetSelectedMesh();
         if (simShader == null || agentMaterial == null || selectedMesh == null)
         {
-            Debug.LogError($"[CrowdManager] Missing setup reference (Shader: {simShader != null}, Material: {agentMaterial != null}, Mesh ({meshType}): {selectedMesh != null}).");
+            Debug.LogError($"Missing setup reference (Shader: {simShader != null}, Material: {agentMaterial != null}, Mesh ({meshType}): {selectedMesh != null}).");
             return;
         }
 
@@ -122,10 +122,8 @@ public class CrowdManager : MonoBehaviour
             GraphicsBuffer.IndirectDrawIndexedArgs.size
         );
 
-        // Populate indirect draw args for the active mesh
         UpdateAgentMesh();
 
-        // Render config (only needs positions and packed colors now)
         _renderParams = new RenderParams(agentMaterial)
         {
             worldBounds = new Bounds(Vector3.zero, new Vector3(arenaSize * 2f, 50f, arenaSize * 2f)),
@@ -152,7 +150,6 @@ public class CrowdManager : MonoBehaviour
         simShader.SetFloat("_HalfArena", half);
         simShader.SetFloat("_MaxSpeed", agentSpeed.max);
 
-        // Push initial color parameters and populate _colorBuffer immediately (covers frame 0 and static modes)
         PushColorParameters();
         simShader.Dispatch(_kernelColor, _threadGroups, 1, 1);
     }
