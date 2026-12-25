@@ -16,7 +16,8 @@ public class CrowdManager : MonoBehaviour
         Solid = 0,
         Speed = 1,
         Direction = 2,
-        Position = 3
+        Position = 3,
+        Random = 4
     }
 
     public enum MeshType
@@ -30,6 +31,7 @@ public class CrowdManager : MonoBehaviour
     [Header("Agents Settings")]
     public int agentCount = 100_000;
     [SerializeField] private RangeValues agentSpeed = new RangeValues { min = 2f, max = 5f };
+    [SerializeField] private Color baseColor = new Color(0.2f, 0.8f, 1.0f, 1.0f);
     public AgentColorMode curentColorMode = AgentColorMode.Direction;
     public MeshType meshType = MeshType.Cube;
 
@@ -48,6 +50,7 @@ public class CrowdManager : MonoBehaviour
 
     private GraphicsBuffer _posBuffer;
     private GraphicsBuffer _velBuffer;
+    private GraphicsBuffer _colorBuffer;
     private GraphicsBuffer _argsBuffer;
 
     private readonly GraphicsBuffer.IndirectDrawIndexedArgs[] _commandData = new GraphicsBuffer.IndirectDrawIndexedArgs[1];
@@ -56,6 +59,7 @@ public class CrowdManager : MonoBehaviour
     private MeshType _lastMeshType;
 
     private int _kernelSim;
+    private int _kernelColor;
     private int _threadGroups;
     private int _simulatedAgentCount;
 
@@ -65,7 +69,10 @@ public class CrowdManager : MonoBehaviour
     private void Awake()
     {
         if (simShader != null)
+        {
             _kernelSim = simShader.FindKernel("Simulate");
+            _kernelColor = simShader.FindKernel("UpdateColors");
+        }
 
         _currentMesh = GetSelectedMesh();
         _lastMeshType = meshType;
@@ -90,9 +97,10 @@ public class CrowdManager : MonoBehaviour
         _simulatedAgentCount = agentCount;
         Application.targetFrameRate = -1;
 
-        // SoA buffers (float3 = 12 bytes)
+        // SoA buffers: float3 (12 bytes) for position/velocity, packed RGBA8 uint (4 bytes) for color
         _posBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _simulatedAgentCount, sizeof(float) * 3);
         _velBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _simulatedAgentCount, sizeof(float) * 3);
+        _colorBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _simulatedAgentCount, sizeof(uint));
 
         Vector3[] initPos = new Vector3[_simulatedAgentCount];
         Vector3[] initVel = new Vector3[_simulatedAgentCount];
@@ -117,7 +125,7 @@ public class CrowdManager : MonoBehaviour
         // Populate indirect draw args for the active mesh
         UpdateAgentMesh();
 
-        // Render config
+        // Render config (only needs positions and packed colors now)
         _renderParams = new RenderParams(agentMaterial)
         {
             worldBounds = new Bounds(Vector3.zero, new Vector3(arenaSize * 2f, 50f, arenaSize * 2f)),
@@ -125,19 +133,28 @@ public class CrowdManager : MonoBehaviour
         };
 
         _renderParams.matProps.SetBuffer("_Positions", _posBuffer);
-        _renderParams.matProps.SetBuffer("_Velocities", _velBuffer);
-        _renderParams.matProps.SetInteger("_ColorMode", (int)curentColorMode);
-        _renderParams.matProps.SetFloat("_MaxSpeed", agentSpeed.max);
-        _renderParams.matProps.SetFloat("_HalfArena", half);
+        _renderParams.matProps.SetBuffer("_Colors", _colorBuffer);
 
-        // Compute shader setup
+        // Compute shader setup (buffers must be bound per kernel in Unity)
         _kernelSim = simShader.FindKernel("Simulate");
+        _kernelColor = simShader.FindKernel("UpdateColors");
         _threadGroups = Mathf.CeilToInt(_simulatedAgentCount / 64f);
 
         simShader.SetBuffer(_kernelSim, "_Positions", _posBuffer);
         simShader.SetBuffer(_kernelSim, "_Velocities", _velBuffer);
+        simShader.SetBuffer(_kernelSim, "_Colors", _colorBuffer);
+
+        simShader.SetBuffer(_kernelColor, "_Positions", _posBuffer);
+        simShader.SetBuffer(_kernelColor, "_Velocities", _velBuffer);
+        simShader.SetBuffer(_kernelColor, "_Colors", _colorBuffer);
+
         simShader.SetInt("_AgentCount", _simulatedAgentCount);
         simShader.SetFloat("_HalfArena", half);
+        simShader.SetFloat("_MaxSpeed", agentSpeed.max);
+
+        // Push initial color parameters and populate _colorBuffer immediately (covers frame 0 and static modes)
+        PushColorParameters();
+        simShader.Dispatch(_kernelColor, _threadGroups, 1, 1);
     }
 
     private Mesh GetSelectedMesh()
@@ -171,10 +188,26 @@ public class CrowdManager : MonoBehaviour
 
     public void UpdateAgentMaterial()
     {
-        if (!_agentsStarted || _renderParams.matProps == null) return;
+        if (!_agentsStarted) return;
 
         _renderParams.material = agentMaterial;
-        _renderParams.matProps.SetInteger("_ColorMode", (int)curentColorMode);
+
+        if (simShader != null && _colorBuffer != null && _colorBuffer.IsValid())
+        {
+            PushColorParameters();
+            // Dispatch once immediately so static modes and paused states update right away
+            simShader.Dispatch(_kernelColor, _threadGroups, 1, 1);
+        }
+    }
+
+    private void PushColorParameters()
+    {
+        Color gpuBaseColor = QualitySettings.activeColorSpace == ColorSpace.Linear
+            ? baseColor.linear
+            : baseColor;
+
+        simShader.SetInt("_ColorMode", (int)curentColorMode);
+        simShader.SetVector("_BaseColor", gpuBaseColor);
     }
 
     public void PauseSimulation()
@@ -207,6 +240,9 @@ public class CrowdManager : MonoBehaviour
 
         _velBuffer?.Release();
         _velBuffer = null;
+
+        _colorBuffer?.Release();
+        _colorBuffer = null;
 
         _argsBuffer?.Release();
         _argsBuffer = null;
@@ -255,6 +291,7 @@ public class CrowdManager : MonoBehaviour
         long totalBytes = 0;
         if (_posBuffer != null && _posBuffer.IsValid()) totalBytes += (long)_posBuffer.count * _posBuffer.stride;
         if (_velBuffer != null && _velBuffer.IsValid()) totalBytes += (long)_velBuffer.count * _velBuffer.stride;
+        if (_colorBuffer != null && _colorBuffer.IsValid()) totalBytes += (long)_colorBuffer.count * _colorBuffer.stride;
         if (_argsBuffer != null && _argsBuffer.IsValid()) totalBytes += (long)_argsBuffer.count * _argsBuffer.stride;
 
         return totalBytes / (1024f * 1024f);

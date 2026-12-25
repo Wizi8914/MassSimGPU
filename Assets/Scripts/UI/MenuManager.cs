@@ -48,7 +48,7 @@ public class MenuManager : MonoBehaviour
 
     // Performance metrics
     private ProfilerRecorder m_mainThreadRecorder;
-    private readonly FrameTiming[] m_frameTimings = new FrameTiming[4];
+    private readonly FrameTiming[] m_frameTimings = new FrameTiming[16];
     private double m_accumulatedGpuMs;
     private int m_gpuSampleCount;
 
