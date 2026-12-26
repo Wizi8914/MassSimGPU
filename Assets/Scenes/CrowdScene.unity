@@ -269,6 +269,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f6ada24dab11e7142adf7ded5a54fc55, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraController
+  canMove: 1
   moveSpeed: 20
   dragSpeed: 2
   useEdgeScrolling: 0
@@ -467,6 +468,8 @@ MonoBehaviour:
   cylinderMesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
   agentMaterial: {fileID: 2100000, guid: 797747680dfcc10498a06ce8da6c35c1, type: 2}
   simShader: {fileID: 7200000, guid: 1168d1858aeb2ed409a7d3483d4548d0, type: 3}
+  followMouse: 1
+  attractionStrength: 12
 --- !u!114 &623185114
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -480,6 +483,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BenchmarkRunner
   crowdManager: {fileID: 623185113}
+  cameraController: {fileID: 330585548}
   saveLocation: 0
   assetsSubFolder: Benchmarks
   absolutePath: 

@@ -1,5 +1,7 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
+
 using Random = UnityEngine.Random;
 
 public class CrowdManager : MonoBehaviour
@@ -48,6 +50,13 @@ public class CrowdManager : MonoBehaviour
     [SerializeField] private Material agentMaterial;
     [SerializeField] private ComputeShader simShader;
 
+    [Header("Mouse Follow")]
+    public bool followMouse = true;
+    public float attractionStrength = 12f;
+
+    private Camera _mainCamera;
+    private BenchmarkRunner benchmarkRunner;
+
     private GraphicsBuffer _posBuffer;
     private GraphicsBuffer _velBuffer;
     private GraphicsBuffer _colorBuffer;
@@ -76,6 +85,12 @@ public class CrowdManager : MonoBehaviour
 
         _currentMesh = GetSelectedMesh();
         _lastMeshType = meshType;
+        
+        if (_mainCamera == null)
+                _mainCamera = Camera.main;
+
+        if (gameObject.TryGetComponent(out BenchmarkRunner runner))
+            benchmarkRunner = runner;
     }
 
     public void StartAgents()
@@ -153,6 +168,8 @@ public class CrowdManager : MonoBehaviour
         PushColorParameters();
         simShader.Dispatch(_kernelColor, _threadGroups, 1, 1);
     }
+
+    
 
     private Mesh GetSelectedMesh()
     {
@@ -255,6 +272,7 @@ public class CrowdManager : MonoBehaviour
 
         if (!_isPaused)
         {
+            UpdateMouseTarget();
             simShader.SetFloat("_DeltaTime", Time.deltaTime);
             simShader.Dispatch(_kernelSim, _threadGroups, 1, 1);
         }
@@ -265,6 +283,7 @@ public class CrowdManager : MonoBehaviour
             Graphics.RenderMeshIndirect(_renderParams, _currentMesh, _argsBuffer, 1);
         }
     }
+
 
     private void OnDestroy()
     {
@@ -282,6 +301,48 @@ public class CrowdManager : MonoBehaviour
         simShader.GetKernelThreadGroupSizes(_kernelSim, out uint x, out uint y, out uint z);
         return new Vector3(x, y, z);
     }
+
+    private void UpdateMouseTarget()
+    {
+        if (benchmarkRunner.IsRunning) return;
+
+        bool active = false;
+
+        if (followMouse)
+        {
+            if (_mainCamera != null && TryGetPointerPosition(out Vector2 screenPos, out bool isPressed) && isPressed)
+            {
+                Ray ray = _mainCamera.ScreenPointToRay(screenPos);
+                Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
+                if (groundPlane.Raycast(ray, out float enter))
+                {
+                    simShader.SetVector("_TargetPos", ray.GetPoint(enter));
+                    active = true;
+                }
+            }
+        }
+
+        simShader.SetInt("_FollowMouse", active ? 1 : 0);
+        simShader.SetFloat("_AttractionStrength", attractionStrength);
+    }
+
+
+    private static bool TryGetPointerPosition(out Vector2 screenPos, out bool isPressed)
+    {
+        Mouse mouse = Mouse.current;
+        if (mouse != null)
+        {
+            screenPos = mouse.position.ReadValue();
+            isPressed = mouse.rightButton.isPressed;
+            return true;
+        }
+
+        screenPos = Vector2.zero;
+        isPressed = false;
+        return false;
+    }
+
+    
 
     public float GetAllocatedBufferMemoryMB()
     {

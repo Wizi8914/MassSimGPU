@@ -5,22 +5,23 @@ using UnityEngine.InputSystem;
 public class CameraController : MonoBehaviour
 {
     [Header("Movement Settings")]
-    public float moveSpeed = 20f;
-    public float dragSpeed = 2f;
-    public bool useEdgeScrolling = false;
-    public float edgeBorderThickness = 15f;
+    public bool canMove = true;
+    [SerializeField] private float moveSpeed = 20f;
+    [SerializeField] private float dragSpeed = 2f;
+    [SerializeField] private bool useEdgeScrolling = false;
+    [SerializeField] private float edgeBorderThickness = 15f;
 
     [Header("Zoom Settings")]
-    public float zoomSpeed = 220f;
-    public float maxZoomIn = 114f;
-    public float maxZoomOut = 100f;
-    public float smoothing = 10f;
+    [SerializeField] private float zoomSpeed = 220f;
+    [SerializeField] private float maxZoomIn = 114f;
+    [SerializeField] private float maxZoomOut = 100f;
+    [SerializeField] private float smoothing = 10f;
 
     [Header("Bounds")]
-    public bool useBounds = true;
-    public float maxSideOffset = 100f;
-    public float maxForwardOffset = 100f;
-    public float maxBackwardOffset = 0f;
+    [SerializeField] private bool useBounds = true;
+    [SerializeField] private float maxSideOffset = 100f;
+    [SerializeField] private float maxForwardOffset = 150f;
+    [SerializeField] private float maxBackwardOffset = 50f;
 
     private Vector3 startPosition;
     private Vector3 targetPosition;
@@ -39,6 +40,8 @@ public class CameraController : MonoBehaviour
     void Update()
     {
         if (Keyboard.current == null || Mouse.current == null) return;
+
+        if (!canMove) return;
 
         HandleKeyboardMovement();
         HandleMouseDrag();
@@ -172,5 +175,11 @@ public class CameraController : MonoBehaviour
 
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireCube(center, size);
+    }
+
+    public void ResetCameraPosition()
+    {
+        transform.position = startPosition;
+        currentZoom = 0f;
     }
 }

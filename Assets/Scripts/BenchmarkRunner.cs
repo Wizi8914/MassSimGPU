@@ -16,6 +16,7 @@ public class BenchmarkRunner : MonoBehaviour
 
     [Header("References")]
     [SerializeField] private CrowdManager crowdManager;
+    [SerializeField] private CameraController cameraController;
 
     [Header("Output Settings")]
     [SerializeField] private SaveLocation saveLocation = SaveLocation.AssetsFolder;
@@ -66,6 +67,10 @@ public class BenchmarkRunner : MonoBehaviour
     public void StartBenchmark()
     {
         if (_isRunning || crowdManager == null || agentTiers == null || agentTiers.Length == 0) return;
+
+        cameraController.ResetCameraPosition();
+        cameraController.canMove = false;
+
         StartCoroutine(RunBenchmarkRoutine());
     }
 
@@ -232,6 +237,8 @@ public class BenchmarkRunner : MonoBehaviour
 
         if (completed && !string.IsNullOrEmpty(csvContent))
         {
+            cameraController.canMove = true;
+
             string fileName = SaveCsv(csvContent);
             Debug.Log($"[Benchmark] Saved: {fileName}");
         }

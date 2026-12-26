@@ -54,9 +54,9 @@
                 <ui:Label text="Label" name="GpuMemoryLabel" class="information-Label" style="-unity-font-style: normal;"/>
             </ui:VisualElement>
         </ui:VisualElement>
-        <ui:VisualElement style="flex-grow: 0; align-self: stretch; width: 500px; -unity-font-style: bold; font-size: 30px; justify-content: flex-start; align-items: stretch; flex-shrink: 1;">
+        <ui:VisualElement style="flex-grow: 0; align-self: stretch; width: 500px; -unity-font-style: bold; font-size: 30px; justify-content: flex-start; align-items: stretch; flex-shrink: 1; flex-direction: column;">
             <ui:Label text="No simulation" name="StatusLabel" style="align-self: auto; -unity-text-align: upper-center; font-size: 30px; margin-top: 15px; margin-bottom: 15px; color: rgb(255, 0, 0);"/>
-            <ui:Button text="Start Simulation" name="StartButton"/>
+            <ui:Button text="Start Simulation" name="StartButton" enabled="true"/>
             <ui:Button text="Stop &amp; Clear Simulation" name="ClearButton"/>
             <ui:Button text="▶︎" name="PlayPauseButton" style="margin-top: 20px; letter-spacing: -55px; margin-bottom: 20px;"/>
             <ui:VisualElement name="HorizontalLayout" class="horizontal-layout" style="display: none;">
@@ -64,10 +64,15 @@
                 <ui:Button text="Button"/>
             </ui:VisualElement>
             <ui:Button text="Run benchmark" name="BenchmarkButton" enable-rich-text="true" emoji-fallback-support="true" double-click-selects-word="true" triple-click-selects-line="true" style="margin-top: 20px; margin-bottom: 20px; background-color: rgb(154, 30, 0);"/>
-            <ui:Label text="Parameters" class="sectionTitle" style="-unity-text-align: middle-center;"/>
-            <ui:SliderInt label="Agent Count" value="42" high-value="2000000" show-input-field="true" name="AgentCountSlider" style="-unity-text-align: middle-center;"/>
-            <ui:EnumField label="Color Mode" value="Solid" type="CrowdManager+AgentColorMode, Assembly-CSharp" name="ColorModeDropdown" style="-unity-text-align: middle-left; margin-top: 2px;"/>
-            <ui:EnumField label="Mesh Type" value="Cube" type="CrowdManager+MeshType, Assembly-CSharp" name="MeshTypeDropdown" style="-unity-text-align: middle-left; margin-top: 2px;"/>
+            <ui:ScrollView name="ScrollView" style="height: auto;">
+                <ui:Label text="Parameters" class="sectionTitle" style="-unity-text-align: middle-center; margin-top: 20px; font-size: 40px; -unity-font-style: bold;"/>
+                <ui:SliderInt label="Agent Count" value="42" high-value="2000000" show-input-field="true" name="AgentCountSlider" style="-unity-text-align: middle-center;"/>
+                <ui:EnumField label="Color Mode" value="Solid" type="CrowdManager+AgentColorMode, Assembly-CSharp" name="ColorModeDropdown" style="-unity-text-align: middle-left; margin-top: 2px;"/>
+                <ui:EnumField label="Mesh Type" value="Cube" type="CrowdManager+MeshType, Assembly-CSharp" name="MeshTypeDropdown" style="-unity-text-align: middle-left; margin-top: 2px;"/>
+                <ui:Label text="Mouse Settings" class="sectionTitle" style="-unity-font-style: bold;"/>
+                <ui:Toggle label="Follow" value="true" name="FollowMouseToggle"/>
+                <ui:Slider label="Attract str" value="25" high-value="50" low-value="0.01" fill="false" show-input-field="true" name="AttractionStrengthSlider" style="-unity-text-align: middle-center;"/>
+            </ui:ScrollView>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

@@ -11,6 +11,11 @@ int _AgentCount;
 float _HalfArena;
 float _DeltaTime;
 
+bool _FollowMouse;
+float3 _TargetPos;
+float _AttractionStrength;
+
+
 float4 _BaseColor;
 int _ColorMode;
 float _MaxSpeed;
@@ -47,7 +52,7 @@ uint ComputeAgentColor(uint id, float3 pos, float3 vel)
     }
     else if (_ColorMode == 3)
     {
-        // Normalized position in the arena (red = +X, green = +Z)
+        // Normalized position
         float2 uv = (pos.xz + _HalfArena) / max(_HalfArena * 2.0, 0.001);
         finalColor = float3(saturate(uv.x), saturate(uv.y), 0.4);
     }
@@ -76,6 +81,28 @@ void Simulate(uint3 id : SV_DispatchThreadID)
 
     float3 pos = _Positions[id.x];
     float3 vel = _Velocities[id.x];
+
+    if (_FollowMouse)
+    {
+        float3 toTarget = _TargetPos - pos;
+        toTarget.y = 0.0;
+        float distSq = dot(toTarget, toTarget);
+
+        if (distSq > 0.0001)
+        {
+            float3 dir = toTarget * rsqrt(distSq);
+            vel += dir * (_AttractionStrength * _DeltaTime);
+
+            // Cap XZ speed so Speed/Direction color modes stay consistent
+            float speedSq = dot(vel.xz, vel.xz);
+            float maxSpeed = max(_MaxSpeed, 0.001);
+            if (speedSq > maxSpeed * maxSpeed)
+            {
+                vel.xz *= maxSpeed * rsqrt(speedSq);
+            }
+        }
+    }
+
 
     pos += vel * _DeltaTime;
 

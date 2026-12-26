@@ -95,33 +95,34 @@ public class MenuManager : MonoBehaviour
     {
         m_root = root;
 
-        // Cache Simulation UI elements
+        // Sim UI elements
         m_statusLabel = m_root.Q<Label>("StatusLabel");
         m_agentCountLabel = m_root.Q<Label>("AgentCountLabel");
         m_threadGroupLabel = m_root.Q<Label>("ThreadGroupLabel");
         m_kernelSizeLabel = m_root.Q<Label>("KernelThreadGroupSizeLabel");
         m_fpsLabel = m_root.Q<Label>("FPSLabel");
 
-        // Cache CPU UI elements
+        // CPU UI elements
         m_cpuModelLabel = m_root.Q<Label>("CpuModelLabel");
         m_cpuSpecsLabel = m_root.Q<Label>("CpuSpecsLabel");
         m_cpuUsageLabel = m_root.Q<Label>("CpuUsageLabel");
         m_systemMemoryLabel = m_root.Q<Label>("SystemMemoryLabel");
 
-        // Cache GPU UI elements
+        // GPU UI elements
         m_gpuNameLabel = m_root.Q<Label>("GpuNameLabel");
         m_gpuApiLabel = m_root.Q<Label>("GpuApiLabel");
         m_gpuUsageLabel = m_root.Q<Label>("GpuUsageLabel");
         m_gpuMemoryLabel = m_root.Q<Label>("GpuMemoryLabel");
 
-        // Cache control elements
+        // control elements
         m_startButton = m_root.Q<Button>("StartButton");
         m_clearButton = m_root.Q<Button>("ClearButton");
         m_pauseButton = m_root.Q<Button>("PlayPauseButton");
         m_benchmarkButton = m_root.Q<Button>("BenchmarkButton");
         m_agentCountSlider = m_root.Q<SliderInt>("AgentCountSlider");
 
-        // Static hardware info (initialized once)
+
+        // Static hardware info
         if (m_cpuModelLabel != null)
             m_cpuModelLabel.text = SystemInfo.processorType;
 
@@ -134,7 +135,7 @@ public class MenuManager : MonoBehaviour
         if (m_gpuApiLabel != null)
             m_gpuApiLabel.text = $"{SystemInfo.graphicsDeviceType} | SM {SystemInfo.graphicsShaderLevel / 10f:F1} | Compute: {SystemInfo.supportsComputeShaders}";
 
-        // Control callbacks
+        //Control callbacks
         if (m_startButton != null)
         {
             m_startButton.clicked += () =>
@@ -202,6 +203,28 @@ public class MenuManager : MonoBehaviour
 
                 Debug.Log($"MeshType changed to: {crowdManager.meshType}");
                 crowdManager.UpdateAgentMesh();
+                UpdateUI();
+            });
+        }
+
+        var followMouseToggle = m_root.Q<Toggle>("FollowMouseToggle");
+        if (followMouseToggle != null && crowdManager != null)
+        {
+            followMouseToggle.value = crowdManager.followMouse;
+            followMouseToggle.RegisterValueChangedCallback(evt =>
+            {
+                crowdManager.followMouse = evt.newValue;
+                UpdateUI();
+            });
+        }
+
+        var attractionStrengthSlider = m_root.Q<Slider>("AttractionStrengthSlider");
+        if (attractionStrengthSlider != null && crowdManager != null)
+        {
+            attractionStrengthSlider.value = crowdManager.attractionStrength;
+            attractionStrengthSlider.RegisterValueChangedCallback(evt =>
+            {
+                crowdManager.attractionStrength = evt.newValue;
                 UpdateUI();
             });
         }
@@ -292,7 +315,6 @@ public class MenuManager : MonoBehaviour
     {
         if (m_root == null) return;
 
-        // Detect state transitions automatically
         if (crowdManager != null)
         {
             bool isRunning = crowdManager.IsSimulationRunning();
@@ -338,20 +360,20 @@ public class MenuManager : MonoBehaviour
 
     private void UpdateRealTimeUI()
     {
-        // FPS & Frame Time
+        // FPS & Frame
         float avgDeltaMs = (m_accumulatedDeltaTime / Mathf.Max(m_frameCount, 1)) * 1000f;
         float fps = 1000f / Mathf.Max(avgDeltaMs, 0.001f);
         if (m_fpsLabel != null)
             m_fpsLabel.text = $"{fps:F1} FPS ({avgDeltaMs:F2} ms)";
 
-        // Real-time CPU
+        // CPU usage
         if (m_cpuUsageLabel != null)
         {
             double cpuMs = GetRecorderAverageMs(m_mainThreadRecorder);
             m_cpuUsageLabel.text = $"{cpuMs:F2} ms";
         }
 
-        // Real-time GPU
+        // GPU usage
         if (m_gpuUsageLabel != null)
         {
             if (m_gpuSampleCount > 0)
@@ -370,7 +392,6 @@ public class MenuManager : MonoBehaviour
 
     private void UpdateMemoryUI()
     {
-        // Active managed C# memory (drops properly after Clear + GC.Collect)
         if (m_systemMemoryLabel != null)
         {
             float managedRamMB = Profiler.GetMonoUsedSizeLong() / (1024f * 1024f);
