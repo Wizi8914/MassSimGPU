@@ -1,0 +1,31 @@
+#pragma kernel ClearCellCounts
+#pragma kernel CountAgents
+
+#include "../GridCommon.hlsl"
+
+StructuredBuffer<float3> _Positions;
+RWStructuredBuffer<uint> _CellCounts;
+RWStructuredBuffer<uint> _AgentCells;
+
+int _AgentCount;
+
+[numthreads(64, 1, 1)]
+void ClearCellCounts(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= (uint)(_GridSize * _GridSize)) return;
+
+    _CellCounts[id.x] = 0;
+}
+
+[numthreads(64, 1, 1)]
+void CountAgents(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= (uint)_AgentCount) return;
+
+    uint cell = GetCellIndex(_Positions[id.x]);
+    _AgentCells[id.x] = cell;
+
+
+    // Avoid the data race 
+    InterlockedAdd(_CellCounts[cell], 1);
+}

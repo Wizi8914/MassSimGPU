@@ -97,7 +97,7 @@ public class BenchmarkRunner : MonoBehaviour
 
             var csv = new StringBuilder();
 
-            // Table headers on row 1
+            // Table headers
             csv.AppendLine(string.Join(sep, new[]
             {
                 "Agents",

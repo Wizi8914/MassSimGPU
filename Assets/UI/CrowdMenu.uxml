@@ -69,6 +69,10 @@
                 <ui:SliderInt label="Agent Count" value="42" high-value="2000000" show-input-field="true" name="AgentCountSlider" style="-unity-text-align: middle-center;"/>
                 <ui:EnumField label="Color Mode" value="Solid" type="CrowdManager+AgentColorMode, Assembly-CSharp" name="ColorModeDropdown" style="-unity-text-align: middle-left; margin-top: 2px;"/>
                 <ui:EnumField label="Mesh Type" value="Cube" type="CrowdManager+MeshType, Assembly-CSharp" name="MeshTypeDropdown" style="-unity-text-align: middle-left; margin-top: 2px;"/>
+                <ui:Label text="Grid Settings" class="sectionTitle" style="-unity-font-style: bold;"/>
+                <ui:Toggle label="Show Grid" value="false" name="ShowGridToggle"/>
+                <ui:Slider label="Cell Size" value="1" low-value="0.5" high-value="10" show-input-field="true" name="CellSizeSlider" style="-unity-text-align: middle-center;"/>
+                <ui:Slider label="Line Width" value="3" low-value="1" high-value="10" show-input-field="true" name="LineWidthSlider" style="-unity-text-align: middle-center;"/>
                 <ui:Label text="Mouse Settings" class="sectionTitle" style="-unity-font-style: bold;"/>
                 <ui:Toggle label="Follow" value="true" name="FollowMouseToggle"/>
                 <ui:Slider label="Attract str" value="25" high-value="50" low-value="0.01" fill="false" show-input-field="true" name="AttractionStrengthSlider" style="-unity-text-align: middle-center;"/>

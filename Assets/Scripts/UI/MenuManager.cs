@@ -181,6 +181,31 @@ public class MenuManager : MonoBehaviour
             };
         }
 
+        var showGridToggle = m_root.Q<Toggle>("ShowGridToggle");
+        if (showGridToggle != null && crowdManager != null)
+        {
+            showGridToggle.SetValueWithoutNotify(crowdManager.ShowGrid);
+            showGridToggle.RegisterValueChangedCallback(evt => crowdManager.SetShowGrid(evt.newValue));
+        }
+
+        var lineWidthSlider = m_root.Q<Slider>("LineWidthSlider");
+        if (lineWidthSlider != null && crowdManager != null)
+        {
+            lineWidthSlider.SetValueWithoutNotify(crowdManager.GridLineWidth);
+            lineWidthSlider.RegisterValueChangedCallback(evt => crowdManager.GridLineWidth = evt.newValue);
+        }
+
+        var cellSizeSlider = m_root.Q<Slider>("CellSizeSlider");
+        if (cellSizeSlider != null && crowdManager != null)
+        {
+            cellSizeSlider.SetValueWithoutNotify(crowdManager.CellSize);
+            cellSizeSlider.RegisterValueChangedCallback(evt =>
+            {
+                crowdManager.SetCellSize(evt.newValue);
+                UpdateMemoryUI();
+            });
+        }
+
         var colorModeDropdown = m_root.Q<EnumField>("ColorModeDropdown");
         if (colorModeDropdown != null && crowdManager != null)
         {

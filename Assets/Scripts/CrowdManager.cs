@@ -49,6 +49,7 @@ public class CrowdManager : MonoBehaviour
     [Header("Setup")]
     [SerializeField] private Material agentMaterial;
     [SerializeField] private ComputeShader simShader;
+    [SerializeField] private ComputeShader gridShader;
 
     [Header("Mouse Follow")]
     public bool followMouse = true;
@@ -71,6 +72,20 @@ public class CrowdManager : MonoBehaviour
     private int _kernelColor;
     private int _threadGroups;
     private int _simulatedAgentCount;
+
+    [SerializeField, Range(0.5f, 10f)] private float cellSize = 1f;
+    private const int MaxGridSize = 2000;   // keeps cellCount / 64 under the 65535 dispatch limit
+    private float _activeCellSize;
+    private GraphicsBuffer _cellCountsBuffer;
+    private GraphicsBuffer _agentCellBuffer;
+    private int _kernelClear;
+    private int _kernelCount;
+    private int _gridSize;
+    private int _cellGroups;
+    private bool _showGrid;
+    [SerializeField] private Shader gridLineShader;
+    private Material _gridLineMaterial;
+    [SerializeField, Range(1f, 10f)] private float gridLineWidth = 3f;   // in screen pixels
 
     private bool _isPaused = false;
     private bool _agentsStarted = false;
@@ -98,13 +113,12 @@ public class CrowdManager : MonoBehaviour
         if (_agentsStarted) return;
 
         Mesh selectedMesh = GetSelectedMesh();
-        if (simShader == null || agentMaterial == null || selectedMesh == null)
+        if (simShader == null || agentMaterial == null || selectedMesh == null || gridShader == null)
         {
             Debug.LogError($"Missing setup reference (Shader: {simShader != null}, Material: {agentMaterial != null}, Mesh ({meshType}): {selectedMesh != null}).");
             return;
         }
 
-        // Ensure no leaked buffers exist before allocating
         ReleaseBuffers();
 
         _isPaused = false;
@@ -112,7 +126,7 @@ public class CrowdManager : MonoBehaviour
         _simulatedAgentCount = agentCount;
         Application.targetFrameRate = -1;
 
-        // SoA buffers: float3 (12 bytes) for position/velocity, packed RGBA8 uint (4 bytes) for color
+        
         _posBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _simulatedAgentCount, sizeof(float) * 3);
         _velBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _simulatedAgentCount, sizeof(float) * 3);
         _colorBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _simulatedAgentCount, sizeof(uint));
@@ -167,6 +181,13 @@ public class CrowdManager : MonoBehaviour
 
         PushColorParameters();
         simShader.Dispatch(_kernelColor, _threadGroups, 1, 1);
+
+        // Spatial grid setup
+
+        gridShader.SetInt("_AgentCount", _simulatedAgentCount);
+        gridShader.SetFloat("_HalfArena", half);
+
+        BuildGrid();
     }
 
     
@@ -224,6 +245,77 @@ public class CrowdManager : MonoBehaviour
         simShader.SetVector("_BaseColor", gpuBaseColor);
     }
 
+    public bool ShowGrid => _showGrid;
+    public float CellSize => cellSize;
+
+    public float GridLineWidth
+    {
+        get => gridLineWidth;
+        set => gridLineWidth = Mathf.Clamp(value, 1f, 10f);
+    }
+
+    // Read by StartAgents, so it only applies to the next simulation
+    public void SetShowGrid(bool show)
+    {
+        _showGrid = show;
+        ApplyGridView();
+    }
+
+    public void SetCellSize(float size)
+    {
+        cellSize = Mathf.Clamp(size, 0.5f, 10f);
+        if (!_agentsStarted) return;
+
+        ReleaseGridBuffers();
+        BuildGrid();
+    }
+
+    private void BuildGrid()
+    {
+        _activeCellSize = Mathf.Max(cellSize, arenaSize / MaxGridSize);
+        _gridSize = Mathf.CeilToInt(arenaSize / _activeCellSize);
+        int cellCount = _gridSize * _gridSize;
+        _cellGroups = Mathf.CeilToInt(cellCount / 64f);
+
+        _cellCountsBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, cellCount, sizeof(uint));
+        _agentCellBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _simulatedAgentCount, sizeof(uint));
+
+        _kernelClear = gridShader.FindKernel("ClearCellCounts");
+        _kernelCount = gridShader.FindKernel("CountAgents");
+
+        gridShader.SetBuffer(_kernelClear, "_CellCounts", _cellCountsBuffer);
+        gridShader.SetBuffer(_kernelCount, "_CellCounts", _cellCountsBuffer);
+        gridShader.SetBuffer(_kernelCount, "_AgentCells", _agentCellBuffer);
+        gridShader.SetBuffer(_kernelCount, "_Positions", _posBuffer);
+
+        gridShader.SetInt("_GridSize", _gridSize);
+        gridShader.SetFloat("_CellSize", _activeCellSize);
+
+        // Fill the grid right away so it is valid even while paused
+        gridShader.Dispatch(_kernelClear, _cellGroups, 1, 1);
+        gridShader.Dispatch(_kernelCount, _threadGroups, 1, 1);
+
+        _renderParams.matProps.SetBuffer("_AgentCells", _agentCellBuffer);
+        _renderParams.matProps.SetBuffer("_CellCounts", _cellCountsBuffer);
+        _renderParams.matProps.SetInteger("_GridSize", _gridSize);
+        ApplyGridView();
+    }
+
+    private void ReleaseGridBuffers()
+    {
+        _cellCountsBuffer?.Release();
+        _cellCountsBuffer = null;
+
+        _agentCellBuffer?.Release();
+        _agentCellBuffer = null;
+    }
+
+    private void ApplyGridView()
+    {
+        if (!_agentsStarted) return;
+        _renderParams.matProps.SetInteger("_ShowGrid", _showGrid ? 1 : 0);
+    }
+
     public void PauseSimulation()
     {
         _isPaused = true;
@@ -260,6 +352,8 @@ public class CrowdManager : MonoBehaviour
 
         _argsBuffer?.Release();
         _argsBuffer = null;
+
+        ReleaseGridBuffers();
     }
 
     private void Update()
@@ -274,8 +368,15 @@ public class CrowdManager : MonoBehaviour
         {
             UpdateMouseTarget();
             simShader.SetFloat("_DeltaTime", Time.deltaTime);
+
+            gridShader.Dispatch(_kernelClear, _cellGroups, 1, 1);
+            gridShader.Dispatch(_kernelCount, _threadGroups, 1, 1);
+
             simShader.Dispatch(_kernelSim, _threadGroups, 1, 1);
         }
+
+        if (_showGrid)
+            DrawGridLines();
 
         if (_currentMesh != null && agentMaterial != null && _argsBuffer != null && _argsBuffer.IsValid())
         {
@@ -285,8 +386,27 @@ public class CrowdManager : MonoBehaviour
     }
 
 
+    private void DrawGridLines()
+    {
+        if (_gridLineMaterial == null)
+        {
+            // Assign the shader in the Inspector for builds: Shader.Find may not include it
+            Shader shader = gridLineShader != null ? gridLineShader : Shader.Find("Custom/GridLines");
+            if (shader == null) return;
+            _gridLineMaterial = new Material(shader);
+        }
+
+        _gridLineMaterial.SetFloat("_HalfArena", arenaSize * 0.5f);
+        _gridLineMaterial.SetFloat("_CellSize", _activeCellSize);
+        _gridLineMaterial.SetFloat("_LineWidth", gridLineWidth);
+
+        RenderParams rp = new RenderParams(_gridLineMaterial) { worldBounds = _renderParams.worldBounds };
+        Graphics.RenderPrimitives(rp, MeshTopology.Triangles, 6);
+    }
+
     private void OnDestroy()
     {
+        if (_gridLineMaterial != null) Destroy(_gridLineMaterial);
         ReleaseBuffers();
     }
 
@@ -352,6 +472,24 @@ public class CrowdManager : MonoBehaviour
         if (_colorBuffer != null && _colorBuffer.IsValid()) totalBytes += (long)_colorBuffer.count * _colorBuffer.stride;
         if (_argsBuffer != null && _argsBuffer.IsValid()) totalBytes += (long)_argsBuffer.count * _argsBuffer.stride;
 
+        if (_cellCountsBuffer != null && _cellCountsBuffer.IsValid()) totalBytes += (long)_cellCountsBuffer.count * _cellCountsBuffer.stride;
+        if (_agentCellBuffer != null && _agentCellBuffer.IsValid()) totalBytes += (long)_agentCellBuffer.count * _agentCellBuffer.stride;
+
         return totalBytes / (1024f * 1024f);
+    }
+
+
+
+    [ContextMenu("Check Grid")]
+    private void CheckGrid()
+    {
+        if (_cellCountsBuffer == null) return;
+        
+        uint[] cellCounts = new uint[_cellCountsBuffer.count];
+        _cellCountsBuffer.GetData(cellCounts);
+
+        long total = 0;
+        foreach (uint count in cellCounts) total += count;
+        Debug.Log($"Agent in grid: {total} / {_simulatedAgentCount}");
     }
 }
