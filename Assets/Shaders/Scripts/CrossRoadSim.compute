@@ -1,0 +1,36 @@
+#pragma kernel Simulate
+
+RWStructuredBuffer<float3> _Positions;
+RWStructuredBuffer<float3> _Velocities;
+
+int _AgentCount;
+float _HalfArena;
+float _DeltaTime;
+float _MinSpeed;
+float _MaxSpeed;
+float _SteeringStrength;
+
+[numthreads(64,1,1)]
+void Simulate (uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= _AgentCount) return;
+
+    float3 pos = _Positions[i];
+    float3 vel = _Velocities[i];
+
+    float3 forward = (i & 1) == 0 ? float3(1, 0, 0) : float3(0, 0, 1);
+
+    // pseudo-random 
+    float speed = ((i * 747796405u) >> 16) / 65535.0;
+    float3 desiredVel = forward * lerp(_MinSpeed, _MaxSpeed, speed);
+
+
+    vel = lerp(vel, desiredVel, saturate(_SteeringStrength * _DeltaTime));
+    pos += vel * _DeltaTime;
+
+    if (dot(pos, forward) > _HalfArena) pos -= forward * (_HalfArena * 2);
+    
+    _Positions[i] = pos;
+    _Velocities[i] = vel;
+}

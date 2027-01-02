@@ -1,5 +1,6 @@
 #pragma kernel ClearCellCounts
 #pragma kernel CountAgents
+#pragma kernel PrefixSum
 
 #include "../GridCommon.hlsl"
 
@@ -7,7 +8,12 @@ StructuredBuffer<float3> _Positions;
 RWStructuredBuffer<uint> _CellCounts;
 RWStructuredBuffer<uint> _AgentCells;
 
+StructuredBuffer<uint> _ScanInput;
+RWStructuredBuffer<uint> _ScanOutput;
+
 int _AgentCount;
+int _ScanOffset;
+
 
 [numthreads(64, 1, 1)]
 void ClearCellCounts(uint3 id : SV_DispatchThreadID)
@@ -28,4 +34,18 @@ void CountAgents(uint3 id : SV_DispatchThreadID)
 
     // Avoid the data race 
     InterlockedAdd(_CellCounts[cell], 1);
+}
+
+
+[numthreads(64, 1, 1)]
+void PrefixSum(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x;
+    if (i >= (uint)(_GridSize * _GridSize)) return;
+
+    uint sum = _ScanInput[i];
+    if (i >= (uint)_ScanOffset)
+        sum += _ScanInput[i - (uint)_ScanOffset];
+
+    _ScanOutput[i] = sum;
 }
