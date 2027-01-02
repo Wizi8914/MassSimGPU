@@ -1,5 +1,6 @@
 #pragma kernel Simulate
 #pragma kernel UpdateColors
+ 
 
 #define PI 3.14159265359
 
@@ -20,14 +21,14 @@ float4 _BaseColor;
 int _ColorMode;
 float _MaxSpeed;
 
-float3 HsvToRgb(float3 c)
+float3 HsvToRgb(float3 c) // Internet
 {
     float4 K = float4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
     float3 p = abs(frac(c.xxx + K.xyz) * 6.0 - K.www);
     return c.z * lerp(K.xxx, saturate(p - K.xxx), c.y);
 }
 
-uint PackColor(float3 rgb)
+uint PackColor(float3 rgb) // Internet
 {
     uint3 c = (uint3)(saturate(rgb) * 255.0 + 0.5);
     return c.r | (c.g << 8u) | (c.b << 16u) | 0xFF000000u;
@@ -58,7 +59,7 @@ uint ComputeAgentColor(uint id, float3 pos, float3 vel)
     }
     else if (_ColorMode == 4)
     {
-        // Random color per agent ID
+        // Random color per agent ID (false random, thx to internet)
         uint seed = id * 747796405u + 2891336453u;
         seed = (seed ^ (seed >> 16u)) * 2246822519u;
         seed = (seed ^ (seed >> 13u)) * 3266489917u;
@@ -132,7 +133,7 @@ void Simulate(uint3 id : SV_DispatchThreadID)
     _Positions[id.x] = pos;
     _Velocities[id.x] = vel;
 
-    // Update dynamic color modes inline (static modes 0 and 4 are handled by UpdateColors)
+    // Update dynamic color modes 
     if (_ColorMode == 1 || _ColorMode == 2 || _ColorMode == 3)
     {
         _Colors[id.x] = ComputeAgentColor(id.x, pos, vel);

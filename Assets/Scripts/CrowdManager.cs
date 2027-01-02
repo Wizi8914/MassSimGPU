@@ -50,10 +50,17 @@ public class CrowdManager : MonoBehaviour
     [SerializeField] private Material agentMaterial;
     [SerializeField] private ComputeShader simShader;
     [SerializeField] private ComputeShader gridShader;
+    [SerializeField] private ComputeShader crossroadShader;
 
     [Header("Mouse Follow")]
     public bool followMouse = true;
     public float attractionStrength = 12f;
+
+    [Header("CrossRoad Simulation")]
+    [SerializeField] private bool shibuyaMode = true;
+    [SerializeField] private float coridorHalfWidth = 20f;
+    [SerializeField] private float steering = 4f;
+    private int _kernelCrossroad;
 
     private Camera _mainCamera;
     private BenchmarkRunner benchmarkRunner;
@@ -74,10 +81,16 @@ public class CrowdManager : MonoBehaviour
     private int _simulatedAgentCount;
 
     [SerializeField, Range(0.5f, 10f)] private float cellSize = 1f;
-    private const int MaxGridSize = 2000;   // keeps cellCount / 64 under the 65535 dispatch limit
+    private const int MaxGridSize = 2000; 
     private float _activeCellSize;
     private GraphicsBuffer _cellCountsBuffer;
     private GraphicsBuffer _agentCellBuffer;
+    
+    private GraphicsBuffer _scanBufferA;
+    private GraphicsBuffer _scanBufferB;
+    private GraphicsBuffer _cellEndsBuffer;
+    private int _kernelScan;
+    
     private int _kernelClear;
     private int _kernelCount;
     private int _gridSize;
@@ -113,7 +126,7 @@ public class CrowdManager : MonoBehaviour
         if (_agentsStarted) return;
 
         Mesh selectedMesh = GetSelectedMesh();
-        if (simShader == null || agentMaterial == null || selectedMesh == null || gridShader == null)
+        if (simShader == null || agentMaterial == null || selectedMesh == null || gridShader == null || crossroadShader == null)
         {
             Debug.LogError($"Missing setup reference (Shader: {simShader != null}, Material: {agentMaterial != null}, Mesh ({meshType}): {selectedMesh != null}).");
             return;
@@ -135,11 +148,28 @@ public class CrowdManager : MonoBehaviour
         Vector3[] initVel = new Vector3[_simulatedAgentCount];
         float half = arenaSize * 0.5f;
 
+
+        // Init Agents
         for (int i = 0; i < _simulatedAgentCount; i++)
         {
-            initPos[i] = new Vector3(Random.Range(-half, half), 0f, Random.Range(-half, half));
-            Vector2 dir = Random.insideUnitCircle.normalized;
-            initVel[i] = new Vector3(dir.x, 0f, dir.y) * Random.Range(agentSpeed.min, agentSpeed.max);
+            float speed = Random.Range(agentSpeed.min, agentSpeed.max);
+
+            if (shibuyaMode)
+            {
+                bool alongX = (i & 1) == 0; // Alternate between X and Z corridors
+                float along = Random.Range(-half, half);
+                float across = Random.Range(-coridorHalfWidth, coridorHalfWidth);
+
+                initPos[i] = alongX ? new Vector3(along, 0f, across) : new Vector3(across, 0f, along);
+                initVel[i] = (alongX ? Vector3.right : Vector3.forward) * speed;
+            }
+            else
+            {
+                initPos[i] = new Vector3(Random.Range(-half, half), 0f, Random.Range(-half, half));
+                Vector2 dir = Random.insideUnitCircle.normalized;
+                initVel[i] = new Vector3(dir.x, 0f, dir.y) * Random.Range(agentSpeed.min, agentSpeed.max);
+            }
+
         }
 
         _posBuffer.SetData(initPos);
@@ -181,6 +211,18 @@ public class CrowdManager : MonoBehaviour
 
         PushColorParameters();
         simShader.Dispatch(_kernelColor, _threadGroups, 1, 1);
+
+
+        // Crossroad simulation setup
+        _kernelCrossroad = crossroadShader.FindKernel("Simulate");
+        crossroadShader.SetBuffer(_kernelCrossroad, "_Positions", _posBuffer);
+        crossroadShader.SetBuffer(_kernelCrossroad, "_Velocities", _velBuffer);
+        
+        crossroadShader.SetInt("_AgentCount", _simulatedAgentCount);
+        crossroadShader.SetFloat("_HalfArena", half);
+        crossroadShader.SetFloat("_MinSpeed", agentSpeed.min);
+        crossroadShader.SetFloat("_MaxSpeed", agentSpeed.max);
+        crossroadShader.SetFloat("_SteeringStrength", steering);
 
         // Spatial grid setup
 
@@ -280,6 +322,12 @@ public class CrowdManager : MonoBehaviour
         _cellCountsBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, cellCount, sizeof(uint));
         _agentCellBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _simulatedAgentCount, sizeof(uint));
 
+
+        // Prefix sum buffers
+        _scanBufferA = new GraphicsBuffer(GraphicsBuffer.Target.Structured, cellCount, sizeof(uint));
+        _scanBufferB = new GraphicsBuffer(GraphicsBuffer.Target.Structured, cellCount, sizeof(uint));
+        _kernelScan = gridShader.FindKernel("PrefixSum");
+
         _kernelClear = gridShader.FindKernel("ClearCellCounts");
         _kernelCount = gridShader.FindKernel("CountAgents");
 
@@ -291,7 +339,6 @@ public class CrowdManager : MonoBehaviour
         gridShader.SetInt("_GridSize", _gridSize);
         gridShader.SetFloat("_CellSize", _activeCellSize);
 
-        // Fill the grid right away so it is valid even while paused
         gridShader.Dispatch(_kernelClear, _cellGroups, 1, 1);
         gridShader.Dispatch(_kernelCount, _threadGroups, 1, 1);
 
@@ -361,22 +408,26 @@ public class CrowdManager : MonoBehaviour
         if (!_agentsStarted) return;
 
         // Keep mesh and indirect args synced if meshType is changed from the Inspector
-        if (meshType != _lastMeshType)
-            UpdateAgentMesh();
+        if (meshType != _lastMeshType) UpdateAgentMesh();
 
         if (!_isPaused)
         {
             UpdateMouseTarget();
             simShader.SetFloat("_DeltaTime", Time.deltaTime);
 
-            gridShader.Dispatch(_kernelClear, _cellGroups, 1, 1);
-            gridShader.Dispatch(_kernelCount, _threadGroups, 1, 1);
+            DispatchGrid();
 
-            simShader.Dispatch(_kernelSim, _threadGroups, 1, 1);
+            if (shibuyaMode)
+            {
+                crossroadShader.SetFloat("_DeltaTime", Time.deltaTime);
+                crossroadShader.Dispatch(_kernelCrossroad, _threadGroups, 1, 1);
+                simShader.Dispatch(_kernelColor, _threadGroups, 1, 1);
+            }
+            else simShader.Dispatch(_kernelSim, _threadGroups, 1, 1);
+            
         }
 
-        if (_showGrid)
-            DrawGridLines();
+        if (_showGrid) DrawGridLines();
 
         if (_currentMesh != null && agentMaterial != null && _argsBuffer != null && _argsBuffer.IsValid())
         {
@@ -491,5 +542,40 @@ public class CrowdManager : MonoBehaviour
         long total = 0;
         foreach (uint count in cellCounts) total += count;
         Debug.Log($"Agent in grid: {total} / {_simulatedAgentCount}");
+
+        uint[] cellEnds = new uint[_cellEndsBuffer.count];
+        _cellEndsBuffer.GetData(cellEnds);
+
+        uint expected = 0;
+        int errors = 0;
+        for (int c = 0; c < cellCounts.Length; c++)
+        {
+            expected += cellCounts[c];
+            if (cellEnds[c] != expected) errors++;
+        }
+
+        Debug.Log($"Prefix sum errors: {errors}, last value: {cellEnds[^1]}");
+    }
+
+    private void DispatchGrid()
+    {
+        gridShader.Dispatch(_kernelClear, _cellGroups, 1, 1);
+        gridShader.Dispatch(_kernelCount, _threadGroups, 1, 1);
+
+        GraphicsBuffer input = _cellCountsBuffer;
+        GraphicsBuffer output = _scanBufferA;
+
+        for (int offset = 1; offset < _cellCountsBuffer.count; offset *= 2)
+        {
+            gridShader.SetInt("_ScanOffset", offset);
+            gridShader.SetBuffer(_kernelScan, "_ScanInput", input);
+            gridShader.SetBuffer(_kernelScan, "_ScanOutput", output);
+            gridShader.Dispatch(_kernelScan, _cellGroups, 1, 1);
+
+            input = output;
+            output = input == _scanBufferA ? _scanBufferB : _scanBufferA;
+        }
+
+        _cellEndsBuffer = input;
     }
 }
