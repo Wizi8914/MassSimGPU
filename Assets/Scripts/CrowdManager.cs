@@ -81,10 +81,16 @@ public class CrowdManager : MonoBehaviour
     private int _simulatedAgentCount;
 
     [SerializeField, Range(0.5f, 10f)] private float cellSize = 1f;
-    private const int MaxGridSize = 2000;   // keeps cellCount / 64 under the 65535 dispatch limit
+    private const int MaxGridSize = 2000; 
     private float _activeCellSize;
     private GraphicsBuffer _cellCountsBuffer;
     private GraphicsBuffer _agentCellBuffer;
+    
+    private GraphicsBuffer _scanBufferA;
+    private GraphicsBuffer _scanBufferB;
+    private GraphicsBuffer _cellEndsBuffer;
+    private int _kernelScan;
+    
     private int _kernelClear;
     private int _kernelCount;
     private int _gridSize;
@@ -316,6 +322,12 @@ public class CrowdManager : MonoBehaviour
         _cellCountsBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, cellCount, sizeof(uint));
         _agentCellBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, _simulatedAgentCount, sizeof(uint));
 
+
+        // Prefix sum buffers
+        _scanBufferA = new GraphicsBuffer(GraphicsBuffer.Target.Structured, cellCount, sizeof(uint));
+        _scanBufferB = new GraphicsBuffer(GraphicsBuffer.Target.Structured, cellCount, sizeof(uint));
+        _kernelScan = gridShader.FindKernel("PrefixSum");
+
         _kernelClear = gridShader.FindKernel("ClearCellCounts");
         _kernelCount = gridShader.FindKernel("CountAgents");
 
@@ -403,8 +415,7 @@ public class CrowdManager : MonoBehaviour
             UpdateMouseTarget();
             simShader.SetFloat("_DeltaTime", Time.deltaTime);
 
-            gridShader.Dispatch(_kernelClear, _cellGroups, 1, 1);
-            gridShader.Dispatch(_kernelCount, _threadGroups, 1, 1);
+            DispatchGrid();
 
             if (shibuyaMode)
             {
@@ -531,5 +542,40 @@ public class CrowdManager : MonoBehaviour
         long total = 0;
         foreach (uint count in cellCounts) total += count;
         Debug.Log($"Agent in grid: {total} / {_simulatedAgentCount}");
+
+        uint[] cellEnds = new uint[_cellEndsBuffer.count];
+        _cellEndsBuffer.GetData(cellEnds);
+
+        uint expected = 0;
+        int errors = 0;
+        for (int c = 0; c < cellCounts.Length; c++)
+        {
+            expected += cellCounts[c];
+            if (cellEnds[c] != expected) errors++;
+        }
+
+        Debug.Log($"Prefix sum errors: {errors}, last value: {cellEnds[^1]}");
+    }
+
+    private void DispatchGrid()
+    {
+        gridShader.Dispatch(_kernelClear, _cellGroups, 1, 1);
+        gridShader.Dispatch(_kernelCount, _threadGroups, 1, 1);
+
+        GraphicsBuffer input = _cellCountsBuffer;
+        GraphicsBuffer output = _scanBufferA;
+
+        for (int offset = 1; offset < _cellCountsBuffer.count; offset *= 2)
+        {
+            gridShader.SetInt("_ScanOffset", offset);
+            gridShader.SetBuffer(_kernelScan, "_ScanInput", input);
+            gridShader.SetBuffer(_kernelScan, "_ScanOutput", output);
+            gridShader.Dispatch(_kernelScan, _cellGroups, 1, 1);
+
+            input = output;
+            output = input == _scanBufferA ? _scanBufferB : _scanBufferA;
+        }
+
+        _cellEndsBuffer = input;
     }
 }

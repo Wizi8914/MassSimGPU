@@ -469,10 +469,14 @@ MonoBehaviour:
   agentMaterial: {fileID: 2100000, guid: 797747680dfcc10498a06ce8da6c35c1, type: 2}
   simShader: {fileID: 7200000, guid: 1168d1858aeb2ed409a7d3483d4548d0, type: 3}
   gridShader: {fileID: 7200000, guid: efa65750135d8f6419c01d9fe47ce55f, type: 3}
+  crossroadShader: {fileID: 7200000, guid: cadebaafa0fce47459bd285d6916de71, type: 3}
   followMouse: 1
   attractionStrength: 12
+  shibuyaMode: 1
+  coridorHalfWidth: 20
+  steering: 4
   cellSize: 1
-  gridLineShader: {fileID: 0}
+  gridLineShader: {fileID: 4800000, guid: 35d8ee7bc03744a4bb5db9bbd3f23026, type: 3}
   gridLineWidth: 3
 --- !u!114 &623185114
 MonoBehaviour:
